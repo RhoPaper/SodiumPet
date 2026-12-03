@@ -23,6 +23,7 @@ import {
 } from '../../../shared/elements'
 import type { CatalogLevels, CustomEventDef, EffectDelta, SavedPeriodicScheme } from '../../../shared/catalog'
 import { ELEMENT_FLAVOR } from '../../../shared/elementFlavor'
+import { NORMAL_ITEM_NAMES } from '../../../shared/flavor'
 import { Icon } from '../ui/Icon'
 import '../panel/panel.css'
 import './editor.css'
@@ -1271,9 +1272,16 @@ export default function Editor(): React.ReactElement {
                 <span>普通风格名</span>
                 <input
                   className="text-input"
+                  placeholder={NORMAL_ITEM_NAMES[String(draft.id)] ?? '留空则用化学名'}
                   value={String(draft.nameNormal ?? '')}
                   onChange={(e) => setField('nameNormal', e.target.value)}
                 />
+                <button
+                  className="mini"
+                  onClick={() => setField('nameNormal', NORMAL_ITEM_NAMES[String(draft.id)] ?? String(draft.name ?? ''))}
+                >
+                  用普通名填充
+                </button>
               </div>
               <div className="field">
                 <span>化学简介</span>

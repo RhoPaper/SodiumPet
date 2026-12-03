@@ -1,3 +1,4 @@
+import { NORMAL_ITEM_NAMES } from '../shared/flavor'
 import {
   app,
   BrowserWindow,
@@ -2229,6 +2230,14 @@ function registerIpc(): void {
   guardedHandle(ipcMain, 'pet:state:get', () => store.snapshot())
   guardedHandle(ipcMain, 'pet:action', (_e, name: string, payload?: unknown) => {
     const result = store.action(String(name), payload)
+    // 普通文本下把「用了 <化学名>」换成普通名
+    if (result.ok && String(name) === 'use' && currentFlavor() === 'normal') {
+      const it = itemById(String(payload))
+      const normalName = it ? (it.nameNormal ?? NORMAL_ITEM_NAMES[it.id] ?? it.name) : ''
+      if (it && normalName && result.message.includes(it.name)) {
+        result.message = result.message.replace(it.name, normalName)
+      }
+    }
     if (String(name) === 'use' && result.ok) {
       const item = itemById(String(payload))
       if (item?.category === 'gift') {
