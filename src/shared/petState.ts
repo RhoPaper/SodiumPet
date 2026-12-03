@@ -474,6 +474,12 @@ export function jobMaxMult(jobLevel: number, charLevel: number): number {
   return Math.max(1, Math.min(10, Math.floor(charLevel / Math.max(1, jobLevel))))
 }
 
+export function cancelJob(save: PetSave): ActionResult {
+  if (!save.job) return { ok: false, message: '当前没有进行中的活动' }
+  save.job = null
+  return { ok: true, message: '已取消当前活动' }
+}
+
 export function startJob(save: PetSave, jobId: string, now = Date.now(), mult = 1): ActionResult {
   if (save.job) return { ok: false, message: '已经在打工了' }
   const def = JOBS.find((j) => j.id === jobId)

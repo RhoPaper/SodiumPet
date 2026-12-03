@@ -10,7 +10,7 @@ interface SubItem {
   label: string
   tab?: string
   arg?: string
-  action?: 'sleep' | 'storage' | 'editor' | 'music' | 'quit'
+  action?: 'sleep' | 'storage' | 'editor' | 'music' | 'quit' | 'canceljob'
 }
 
 const CATS: Array<{ id: Cat; label: string }> = [
@@ -77,6 +77,7 @@ export default function Menu(): React.ReactElement {
       { label: '资料库', action: 'storage' }
     ],
     interact: [
+      ...(state?.job ? [{ label: '取消当前活动', action: 'canceljob' } as SubItem] : []),
       { label: sleeping ? '叫醒' : '睡觉', action: 'sleep' },
       { label: '学习', tab: 'interact', arg: 'study' },
       { label: '工作', tab: 'interact', arg: 'work' },
@@ -108,6 +109,10 @@ export default function Menu(): React.ReactElement {
     }
     if (item.action === 'editor') {
       api()?.openEditor()
+      return
+    }
+    if (item.action === 'canceljob') {
+      void api()?.action('canceljob')
       return
     }
     if (item.action === 'music') {

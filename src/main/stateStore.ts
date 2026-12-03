@@ -10,6 +10,7 @@ import {
   rest,
   startJob,
   useItem,
+  cancelJob,
   type ActionResult,
   type PetConfig,
   type PetSave
@@ -295,6 +296,9 @@ export class StateStore {
       }
       case 'rest':
         result = rest(this.save, now)
+        break
+      case 'canceljob':
+        result = cancelJob(this.save)
         break
       case 'pet':
         result = petHead(this.save, now)

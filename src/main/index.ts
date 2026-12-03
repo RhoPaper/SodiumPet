@@ -2231,7 +2231,7 @@ function registerIpc(): void {
   guardedHandle(ipcMain, 'pet:action', (_e, name: string, payload?: unknown) => {
     const result = store.action(String(name), payload)
     // 普通文本下把「用了 <化学名>」换成普通名
-    if (result.ok && String(name) === 'use' && currentFlavor() === 'normal') {
+    if (result.ok && (String(name) === 'use' || String(name) === 'buy') && currentFlavor() === 'normal') {
       const it = itemById(String(payload))
       const normalName = it ? (it.nameNormal ?? NORMAL_ITEM_NAMES[it.id] ?? it.name) : ''
       if (it && normalName && result.message.includes(it.name)) {
