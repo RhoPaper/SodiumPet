@@ -25,6 +25,7 @@ export interface PetBridge {
   getHotkey: () => Promise<string>
   repairSkins: () => Promise<{ ok: boolean; repaired: string[]; missing: string[]; error?: string }>
   getFlavor: () => Promise<'chemistry' | 'normal'>
+  onFlavor: (cb: (f: 'chemistry' | 'normal') => void) => () => void
   previewEvent: (id: string) => Promise<{ ok: boolean; error?: string }>
   chooseDataDir: () => Promise<{ ok: boolean; target?: string; error?: string; canceled?: boolean; skipped?: string[] }>
   relaunchApp: () => void
@@ -148,6 +149,11 @@ contextBridge.exposeInMainWorld('pet', {
   getHotkey: () => ipcRenderer.invoke('pet:hotkey:get'),
   repairSkins: () => ipcRenderer.invoke('pet:skins:repair'),
   getFlavor: () => ipcRenderer.invoke('pet:flavor:get'),
+  onFlavor: (cb: (f: 'chemistry' | 'normal') => void) => {
+    const l = (_e: unknown, f: 'chemistry' | 'normal'): void => cb(f)
+    ipcRenderer.on('pet:flavor', l)
+    return () => ipcRenderer.removeListener('pet:flavor', l)
+  },
   previewEvent: (id: string) => ipcRenderer.invoke('pet:event:preview', id),
   chooseDataDir: () => ipcRenderer.invoke('pet:data:choose'),
   relaunchApp: () => ipcRenderer.send('pet:app:relaunch'),

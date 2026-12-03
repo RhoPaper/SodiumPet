@@ -948,6 +948,14 @@ function applyConfig(cfg: PetConfig): void {
   for (const w of BrowserWindow.getAllWindows()) {
     if (!w.isDestroyed()) w.webContents.send('pet:config:update', cfg)
   }
+  try {
+    const fv = currentFlavor()
+    for (const w of BrowserWindow.getAllWindows()) {
+      if (!w.isDestroyed()) w.webContents.send('pet:flavor', fv)
+    }
+  } catch {
+    /* 忽略 */
+  }
   positionChatBar()
   if (bubbleWindow?.isVisible()) positionBubble()
   if (menuWindow?.isVisible()) positionMenu()
@@ -1215,13 +1223,14 @@ let nextEventAt = Date.now() + 120_000
 /** 把数值增量格式化成「心情 +8 · 氧化 -12」 */
 function formatEffect(e?: EffectDelta): string {
   if (!e) return ''
+  const normal = currentFlavor() === 'normal'
   const names: Array<[keyof EffectDelta, string]> = [
     ['mood', '心情'],
     ['bond', '好感度'],
-    ['electron', '电子'],
-    ['satiety', '饱食'],
-    ['oxidation', '氧化'],
-    ['paraffin', '石蜡']
+    ['electron', normal ? '精力' : '电子'],
+    ['satiety', normal ? '饱食' : '饱食'],
+    ['oxidation', normal ? '脏污度' : '氧化度'],
+    ['paraffin', normal ? '口渴' : '石蜡']
   ]
   return names
     .filter(([k]) => typeof e[k] === 'number' && e[k] !== 0)
@@ -1427,6 +1436,9 @@ function createMenuWindow(): void {
   menuWindow.setAlwaysOnTop(true, 'screen-saver')
   menuWindow.loadFile(path.join(__dirname, '../renderer/index.html'), {
     query: { view: 'menu' }
+  })
+  menuWindow.webContents.on('did-finish-load', () => {
+    menuWindow?.webContents.send('pet:flavor', currentFlavor())
   })
   menuWindow.on('blur', () => {
     setTimeout(() => {
