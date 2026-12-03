@@ -1713,17 +1713,47 @@ function bindStoreBroadcast(): void {
   // 给用户一个看得见、方便备份的 save 目录：每次存档后同步一份
   const saveDir = path.join(HOME, 'save')
   let lastMirror = 0
+  let lastAssets = 0
+  const profileBase = (): string => path.join(HOME, 'data', 'profiles', String(store.getConfig().profile || 'default'))
+  const profileName = (): string => {
+    try {
+      const meta = JSON.parse(fs.readFileSync(path.join(profileBase(), 'profile.json'), 'utf8')) as { name?: string }
+      const n = String(meta.name ?? '').trim()
+      if (n) return n.replace(/[\\/:*?"<>|]/g, '_').slice(0, 40)
+    } catch {
+      /* 用 id 兜底 */
+    }
+    return String(store.getConfig().profile || 'default')
+  }
   const mirrorSave = (): void => {
     if (Date.now() - lastMirror < 2000) return
     lastMirror = Date.now()
     try {
       fs.mkdirSync(saveDir, { recursive: true })
-      fs.writeFileSync(path.join(saveDir, 'save.json'), JSON.stringify(store.snapshot(), null, 2), 'utf8')
+      const name = profileName()
+      fs.writeFileSync(path.join(saveDir, name + '.json'), JSON.stringify(store.snapshot(), null, 2), 'utf8')
       fs.writeFileSync(
         path.join(saveDir, 'README.txt'),
-        '这是给小钠存档做的镜像，方便备份。\n想恢复：把 save.json 复制回 data/profiles/<当前档案>/save.json 再启动。\n',
+        '这是给小钠做的存档镜像，方便备份和换机器。\n' +
+          '每个档案一个 json（文件名就是档案名）+ 一个同名文件夹（图库/资料库）。\n' +
+          '恢复：退出后把 <档案名>.json 复制回 data/profiles/<档案>/save.json，\n' +
+          '  照片和资料分别放回该档案的 photos / knowledge 文件夹，再启动。\n',
         'utf8'
       )
+      // 每隔 5 分钟同步一次图库/资料库（体积大，不能每次存档都拷）
+      if (Date.now() - lastAssets > 5 * 60_000) {
+        lastAssets = Date.now()
+        const dest = path.join(saveDir, name)
+        for (const sub of ['photos', 'knowledge', 'files']) {
+          const src = path.join(profileBase(), sub)
+          if (!fs.existsSync(src)) continue
+          try {
+            fs.cpSync(src, path.join(dest, sub), { recursive: true, force: true })
+          } catch (err) {
+            console.warn('[save] 同步失败', sub, err)
+          }
+        }
+      }
     } catch (err) {
       console.warn('[save] 镜像失败', err)
     }
@@ -2850,9 +2880,6 @@ function startDrag(): void {
     lastX = nx
     lastY = ny
     mainWindow.setPosition(Math.round(nx), Math.round(ny))
-    positionBubble()
-    positionChatBar()
-    if (menuWindow?.isVisible()) positionMenu()
   }, 33)
 }
 
