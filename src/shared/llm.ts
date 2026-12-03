@@ -130,7 +130,7 @@ export function systemPrompt(save: PetSave, cfg: LlmConfig, flavor = 'chemistry'
     '',
     `【当前状态】饱食 ${Math.round(s.satiety)}/100，石蜡油 ${Math.round(s.paraffin)}/100，` +
       `电子 ${Math.round(s.electron)}/100，心情 ${Math.round(s.mood)}/100，氧化度 ${Math.round(s.oxidation)}/100，` +
-      `亲和 ${Math.round(s.bond)}/100。等级 Lv.${lv}，经费 ${save.money} 元。现在是${period}。`,
+      `好感度 ${Math.round(s.bond)}/100。等级 Lv.${lv}，经费 ${save.money} 元。现在是${period}。`,
     '状态差就在回话里表现出来（饿、困、有点发灰、话都懒得说）；状态好就活泼一点。'
   ]
     .filter((line, i, arr) => !(line === '' && arr[i - 1] === ''))

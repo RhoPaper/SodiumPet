@@ -1828,6 +1828,7 @@ function bindStoreBroadcast(): void {
     }
   })
   mirrorAllProfiles()
+  setInterval(mirrorAllProfiles, 5 * 60_000)
 }
 
 function readProfileMeta(id: string): { name: string; skinId: string; flavor: string } {

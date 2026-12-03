@@ -196,7 +196,7 @@ export default function App(): React.ReactElement {
         if (!r) return
         if (r.ok) {
           api()?.bark('click')
-          showToast('心情 +4 · 亲和 +1')
+          showToast('心情 +4 · 好感度 +1')
           adapter.expression('happy')
           void adapter.play('nod')
         } else {

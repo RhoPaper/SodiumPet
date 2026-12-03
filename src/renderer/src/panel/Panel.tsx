@@ -56,7 +56,7 @@ const EFFECT_LABEL: Record<string, string> = {
   electron: '电子',
   mood: '心情',
   oxidation: '氧化',
-  bond: '亲和'
+  bond: '好感度'
 }
 
 function ElementBadge({ level }: { level: number }): React.ReactElement {

@@ -39,7 +39,11 @@ export default function Menu(): React.ReactElement {
     }
     void api()?.getConfig().then((c2) => {
       applyTheme(c2)
-      setFlavor(c2.flavorMode === 'normal' ? 'normal' : 'chemistry')
+      {
+        const mode = c2.flavorMode || 'auto'
+        const eff = mode === 'auto' ? ((c2.currentSkin || 'xiaona') === 'xiaona' ? 'chemistry' : 'normal') : mode
+        setFlavor(eff === 'normal' ? 'normal' : 'chemistry')
+      }
       const skinId = (c2 as { currentSkin?: string }).currentSkin || 'xiaona'
       void fetch('pet://skins/' + skinId + '/skin.json')
         .then((r) => (r.ok ? r.json() : null))
