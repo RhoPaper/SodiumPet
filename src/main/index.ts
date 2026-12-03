@@ -2686,6 +2686,7 @@ function registerIpc(): void {
   guardedOn(ipcMain, 'pet:data:open', () => void shell.openPath(HOME))
   guardedHandle(ipcMain, 'pet:hotkey:get', () => petHotkey)
   guardedHandle(ipcMain, 'pet:skins:repair', () => ensureSkins(true))
+  guardedHandle(ipcMain, 'pet:flavor:get', () => currentFlavor())
   guardedHandle(ipcMain, 'pet:event:preview', (_e, id: string) => {
     const ev = getCustomEvents().find((x) => x.id === String(id))
     if (!ev) return { ok: false, error: '找不到这个事件' }

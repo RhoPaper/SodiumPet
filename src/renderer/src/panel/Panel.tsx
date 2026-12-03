@@ -257,6 +257,8 @@ export default function Panel(): React.ReactElement {
         setFlavor('normal')
         return
       }
+      void a?.getFlavor().then((f) => setFlavor(f === 'normal' ? 'normal' : 'chemistry')).catch(() => setFlavor('chemistry'))
+      return
       const id = cfg2.currentSkin || 'xiaona'
       void fetch('pet://skins/' + id + '/skin.json')
         .then((r) => (r.ok ? r.json() : null))
