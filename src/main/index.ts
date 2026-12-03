@@ -1766,7 +1766,42 @@ function bindStoreBroadcast(): void {
       if (!w.isDestroyed()) w.webContents.send('pet:state:update', s)
     }
   })
-  store.onConfig((cfg) => applyConfig(cfg))
+  // 所有档案都做一份 json 镜像：新建/重命名/切换后 save/ 里都能看到对应文件
+  const mirrorAllProfiles = (): void => {
+    try {
+      const dir = path.join(HOME, 'data', 'profiles')
+      fs.mkdirSync(path.join(HOME, 'save'), { recursive: true })
+      for (const id of fs.readdirSync(dir)) {
+        const base = path.join(dir, id)
+        const saveFile = path.join(base, 'save.json')
+        if (!fs.existsSync(saveFile)) continue
+        let name = id
+        try {
+          const meta = JSON.parse(fs.readFileSync(path.join(base, 'profile.json'), 'utf8')) as { name?: string }
+          if (meta.name) name = String(meta.name).replace(/[\\/:*?"<>|]/g, '_').slice(0, 40)
+        } catch {
+          /* 用 id */
+        }
+        try {
+          fs.copyFileSync(saveFile, path.join(HOME, 'save', name + '.json'))
+        } catch {
+          /* 忽略单个失败 */
+        }
+      }
+    } catch (err) {
+      console.warn('[save] 全档案镜像失败', err)
+    }
+  }
+  let lastProfile = ''
+  store.onConfig((cfg) => {
+    applyConfig(cfg)
+    if (cfg.profile !== lastProfile) {
+      const first = lastProfile === ''
+      lastProfile = cfg.profile
+      if (!first) setTimeout(mirrorAllProfiles, 300)
+    }
+  })
+  mirrorAllProfiles()
 }
 
 function readProfileMeta(id: string): { name: string; skinId: string; flavor: string } {
@@ -2876,7 +2911,7 @@ function startDrag(): void {
       if (Math.abs(y - area.y) <= SNAP) ny = area.y
       else if (area.y + area.height - (y + size[1]) <= SNAP) ny = area.y + area.height - size[1]
     }
-    if (nx === lastX && ny === lastY) return
+    if (Math.abs(nx - lastX) < 2 && Math.abs(ny - lastY) < 2) return
     lastX = nx
     lastY = ny
     mainWindow.setPosition(Math.round(nx), Math.round(ny))
@@ -2910,8 +2945,15 @@ function stopDrag(): void {
       positionBubble()
       positionChatBar()
       if (menuWindow?.isVisible()) positionMenu()
-      // 让渲染层按当前窗口尺寸重新布局一次，避免多次吸附后模型在窗口内偏移
       mainWindow?.webContents.send('pet:config:update', store.getConfig())
+    }
+    // 强制 toggle 一次尺寸，让渲染层一定触发 resize 重排（模型回正）
+    try {
+      const bb = mainWindow.getBounds()
+      mainWindow.setBounds({ ...bb, width: bb.width + 1 })
+      mainWindow.setBounds(bb)
+    } catch {
+      /* 忽略 */
     }
     align()
     setTimeout(align, 50)
