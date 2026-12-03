@@ -1206,6 +1206,8 @@ interface ActiveEvent {
   onTimeout?: EffectDelta
   resolveText?: string
   timeoutText?: string
+  /** 编辑模式里的预览：只走气泡和提示，不改数值 */
+  preview?: boolean
 }
 let activeEvent: ActiveEvent | null = null
 let nextEventAt = Date.now() + 120_000
@@ -1252,7 +1254,7 @@ function startWaterEvent(): void {
 }
 
 /** 用户自定义突发事件：到点触发，点击 = 完成，超时按惩罚结算 */
-function fireCustomEvent(ev: CustomEventDef): void {
+function fireCustomEvent(ev: CustomEventDef, preview = false): void {
   if (activeEvent) return
   const id = 'custom-' + Date.now().toString(36)
   const duration = Math.max(5, Math.min(600, Number(ev.durationSec) || 15))
@@ -1264,7 +1266,8 @@ function fireCustomEvent(ev: CustomEventDef): void {
     onResolve: ev.onResolve ?? {},
     onTimeout: ev.onTimeout ?? {},
     resolveText: ev.resolveText,
-    timeoutText: ev.timeoutText
+    timeoutText: ev.timeoutText,
+    preview
   }
   mainWindow?.webContents.send('pet:event', {
     id,
@@ -1279,8 +1282,11 @@ function fireCustomEvent(ev: CustomEventDef): void {
     const current = activeEvent
     activeEvent = null
     const eff = current.onTimeout ?? {}
-    store.applyChatEffect(eff)
-    mainWindow?.webContents.send('pet:toast', (ev.name || '事件') + ' 超时：' + (formatEffect(eff) || '没处理'))
+    if (!current.preview) store.applyChatEffect(eff)
+    mainWindow?.webContents.send(
+      'pet:toast',
+      (current.preview ? '（预览）' : '') + (ev.name || '事件') + ' 超时：' + (formatEffect(eff) || '没处理')
+    )
     mainWindow?.webContents.send('pet:event', null)
     if (ev.timeoutText) say(ev.timeoutText, 6000)
   }, duration * 1000)
@@ -2570,7 +2576,7 @@ function registerIpc(): void {
   guardedHandle(ipcMain, 'pet:event:preview', (_e, id: string) => {
     const ev = getCustomEvents().find((x) => x.id === String(id))
     if (!ev) return { ok: false, error: '找不到这个事件' }
-    fireCustomEvent(ev)
+    fireCustomEvent(ev, true)
     return { ok: true }
   })
   guardedHandle(ipcMain, 'pet:data:choose', async () => {
@@ -2652,8 +2658,11 @@ function registerIpc(): void {
       activeEvent = null
       if (ev.kind === 'custom') {
         const eff = ev.onResolve ?? {}
-        store.applyChatEffect(eff)
-        mainWindow?.webContents.send('pet:toast', formatEffect(eff) || '处理好了')
+        if (!ev.preview) store.applyChatEffect(eff)
+        mainWindow?.webContents.send(
+          'pet:toast',
+          (ev.preview ? '（预览）' : '') + (formatEffect(eff) || '处理好了')
+        )
         mainWindow?.webContents.send('pet:event', null)
         say(ev.resolveText || '（开心）解决啦，谢谢你~ (￣▽￣)', 5000)
       } else {
