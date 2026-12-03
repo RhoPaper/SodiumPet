@@ -2728,6 +2728,32 @@ function registerIpc(): void {
   guardedHandle(ipcMain, 'pet:hotkey:get', () => petHotkey)
   guardedHandle(ipcMain, 'pet:skins:repair', () => ensureSkins(true))
   guardedHandle(ipcMain, 'pet:flavor:get', () => currentFlavor())
+  guardedHandle(ipcMain, 'pet:update:check', async () => {
+    try {
+      const res = await fetch('https://api.github.com/repos/Tian-XiaRi/SodiumPet/releases/latest', {
+        headers: { 'User-Agent': 'SodiumPet', Accept: 'application/vnd.github+json' }
+      })
+      if (!res.ok) return { ok: false, error: 'HTTP ' + res.status }
+      const data = (await res.json()) as { tag_name?: string; html_url?: string }
+      const latest = String(data.tag_name || '').replace(/^v/, '')
+      const current = app.getVersion()
+      const cmp = (a: string, b: string): number => {
+        const pa = a.split('.').map((x) => parseInt(x, 10) || 0)
+        const pb = b.split('.').map((x) => parseInt(x, 10) || 0)
+        for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+          const d = (pa[i] || 0) - (pb[i] || 0)
+          if (d !== 0) return d
+        }
+        return 0
+      }
+      return { ok: true, current, latest, url: data.html_url || '', newer: cmp(latest, current) > 0 }
+    } catch (err) {
+      return { ok: false, error: String(err) }
+    }
+  })
+  ipcMain.on('pet:update:open', (_e, url: string) => {
+    if (/^https:\/\/github\.com\//.test(String(url))) void shell.openExternal(String(url))
+  })
   guardedHandle(ipcMain, 'pet:event:preview', (_e, id: string) => {
     const ev = getCustomEvents().find((x) => x.id === String(id))
     if (!ev) return { ok: false, error: '找不到这个事件' }
