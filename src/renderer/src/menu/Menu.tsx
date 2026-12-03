@@ -41,8 +41,15 @@ export default function Menu(): React.ReactElement {
       applyTheme(c2)
       {
         const mode = c2.flavorMode || 'auto'
-        const eff = mode === 'auto' ? ((c2.currentSkin || 'xiaona') === 'xiaona' ? 'chemistry' : 'normal') : mode
-        setFlavor(eff === 'normal' ? 'normal' : 'chemistry')
+        if (mode === 'normal' || mode === 'chemistry') {
+          setFlavor(mode)
+        } else {
+          const id = c2.currentSkin || 'xiaona'
+          void fetch('pet://skins/' + id + '/skin.json')
+            .then((r) => (r.ok ? r.json() : null))
+            .then((m) => setFlavor(m && m.flavor === 'normal' ? 'normal' : 'chemistry'))
+            .catch(() => setFlavor('chemistry'))
+        }
       }
       const skinId = (c2 as { currentSkin?: string }).currentSkin || 'xiaona'
       void fetch('pet://skins/' + skinId + '/skin.json')
@@ -66,9 +73,9 @@ export default function Menu(): React.ReactElement {
 
   const submenus: Record<Cat, SubItem[]> = {
     feed: [
-      { label: '吃饭', tab: 'shop', arg: 'meal' },
-      { label: '喝石蜡油', tab: 'shop', arg: 'drink' },
-      { label: '耗材', tab: 'shop', arg: 'drug' },
+      { label: flavor === 'normal' ? '吃饭' : '吃饭', tab: 'shop', arg: 'meal' },
+      { label: flavor === 'normal' ? '喝水' : '喝石蜡油', tab: 'shop', arg: 'drink' },
+      { label: flavor === 'normal' ? '日用品' : '耗材', tab: 'shop', arg: 'drug' },
       { label: '礼物', tab: 'shop', arg: 'gift' },
       { label: '背包', tab: 'feed' }
     ],
