@@ -3131,6 +3131,40 @@ if (!gotLock) {
     scheduleSuggestions()
     scheduleEvents()
     startCustomEventLoop()
+    // 启动后自动检查一次更新（同一版本只提醒一次）
+    setTimeout(() => {
+      void (async () => {
+        try {
+          const res = await fetch('https://api.github.com/repos/Tian-XiaRi/SodiumPet/releases/latest', {
+            headers: { 'User-Agent': 'SodiumPet', Accept: 'application/vnd.github+json' }
+          })
+          if (!res.ok) return
+          const data = (await res.json()) as { tag_name?: string }
+          const latest = String(data.tag_name || '').replace(/^v/, '')
+          const cur = app.getVersion()
+          const cmp = (a: string, b: string): number => {
+            const pa = a.split('.').map((x) => parseInt(x, 10) || 0)
+            const pb = b.split('.').map((x) => parseInt(x, 10) || 0)
+            for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+              const dd = (pa[i] || 0) - (pb[i] || 0)
+              if (dd !== 0) return dd
+            }
+            return 0
+          }
+          if (!latest || cmp(latest, cur) <= 0) return
+          const flag = path.join(HOME, 'data', 'update-notified.txt')
+          try {
+            if (fs.readFileSync(flag, 'utf8').trim() === latest) return
+          } catch {
+            /* 首次 */
+          }
+          fs.writeFileSync(flag, latest, 'utf8')
+          say('（凑近一点）我听说新版本 v' + latest + ' 可以更新啦，去设置里点「检查更新」就好~', 8000)
+        } catch {
+          /* 离线忽略 */
+        }
+      })()
+    }, 12_000)
     startMusicServer()
 
     // 皮肤目录扫描：手动放入的模型自动生成预设
