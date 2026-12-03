@@ -673,6 +673,13 @@ export default function Panel(): React.ReactElement {
                       }}
                     />
                   </div>
+                  <button
+                    className="mini wide"
+                    style={{ marginTop: 6 }}
+                    onClick={() => void api()?.action('canceljob')}
+                  >
+                    取消当前活动
+                  </button>
                 </div>
               )}
             </div>
