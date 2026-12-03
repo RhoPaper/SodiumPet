@@ -939,6 +939,36 @@ function createWindow(): void {
   })
 }
 
+let previewWindow: BrowserWindow | null = null
+function openSkinPreview(skinId: string): void {
+  if (previewWindow && !previewWindow.isDestroyed()) previewWindow.close()
+  previewWindow = new BrowserWindow({
+    width: 300,
+    height: 640,
+    show: false,
+    frame: false,
+    transparent: true,
+    resizable: true,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    webPreferences: {
+      preload: path.join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false
+    }
+  })
+  hardenWindow(previewWindow)
+  previewWindow.setAlwaysOnTop(true, 'screen-saver')
+  previewWindow.loadFile(path.join(__dirname, '../renderer/index.html'), {
+    query: { view: 'preview', skin: skinId }
+  })
+  previewWindow.once('ready-to-show', () => previewWindow?.show())
+  previewWindow.on('closed', () => {
+    previewWindow = null
+  })
+}
+
 // ---------------------------------------------------------------- 外观配置
 // 设计稿是 288×678 CSS；窗口尺寸 = 设计尺寸 × scale − 裁剪量。
 // 这台机器上 CSS 像素是 DIP 的 1.5 倍，所以再除 1.5。
@@ -2728,6 +2758,7 @@ function registerIpc(): void {
   guardedHandle(ipcMain, 'pet:hotkey:get', () => petHotkey)
   guardedHandle(ipcMain, 'pet:skins:repair', () => ensureSkins(true))
   guardedHandle(ipcMain, 'pet:flavor:get', () => currentFlavor())
+  ipcMain.on('pet:skin:preview', (_e, id: string) => openSkinPreview(String(id)))
   guardedHandle(ipcMain, 'pet:update:check', async () => {
     try {
       const res = await fetch('https://api.github.com/repos/Tian-XiaRi/SodiumPet/releases/latest', {

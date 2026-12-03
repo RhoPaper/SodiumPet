@@ -1345,6 +1345,9 @@ export default function Panel(): React.ReactElement {
                               {s.active && <span className="count">（当前）</span>}
                             </div>
                           </div>
+                          <button className="mini" onClick={() => api()?.previewSkin(s.id)}>
+                            预览
+                          </button>
                           <button
                             className="mini"
                             disabled={s.active}
