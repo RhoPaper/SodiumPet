@@ -257,7 +257,9 @@ export class Live2DAdapter implements AvatarAdapter {
 
   lookAt(x: number, y: number): void {
     try {
-      if (x < 0 || y < 0) {
+      // 只有显式的 (-1,-1) 才复位；光标在窗口左侧/上方时坐标本来就是负数，
+      // 以前这个判断会让"窗口外的光标"被当成复位，所以看起来只在桌宠范围内生效
+      if (x === -1 && y === -1) {
         // 复位：直接把 FocusController 归零（正视前方）
         const fc = this.model?.internalModel?.focusController
         if (fc && typeof fc.focus === 'function') {
@@ -265,11 +267,12 @@ export class Live2DAdapter implements AvatarAdapter {
         }
         return
       }
-      // 以脸的位置为中心：方向永远跟随光标，距离只影响偏转幅度
-      // 这样光标跑到屏幕另一头也能转，不会在窗口边缘就"锁死"
+      // 以「头部」为中心（小钠按 16% 身高标定）：方向永远跟随光标，
+      // 距离只影响偏转幅度，所以光标在头下方时是向下看，不会反过来仰头
+      const HEAD_RATIO = 0.16
       const s = this.model.scale.x || 1
       const cx = this.model.x + (this.baseSize.w / 2) * s
-      const cy = this.model.y + (this.baseSize.h * 0.45) * s
+      const cy = this.model.y + this.baseSize.h * HEAD_RATIO * s
       const dx = x - cx
       const dy = y - cy
       const dist = Math.hypot(dx, dy)
@@ -278,7 +281,7 @@ export class Live2DAdapter implements AvatarAdapter {
         return
       }
       // 620 约等于"一个窗口外两三屏"的距离；超出后只保留最大偏转
-      const eased = Math.min(1, Math.pow(dist / 620, 0.6))
+      const eased = Math.min(1, Math.pow(dist / 420, 0.55))
       const R = 80 + 340 * eased
       this.model?.focus(cx + (dx / dist) * R, cy + (dy / dist) * R)
     } catch {

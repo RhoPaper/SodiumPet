@@ -887,6 +887,14 @@ function createWindow(): void {
 
   mainWindow.on('resize', () => {
     console.log('[main] window resized ->', mainWindow?.getSize(), 'dpr=', screen.getPrimaryDisplay().scaleFactor)
+    // 窗口尺寸变了，气泡必须跟着重新居中，否则会看起来"模型跑到气泡左边"
+    positionBubble()
+    positionChatBar()
+  })
+  mainWindow.on('move', () => {
+    if (bubbleWindow?.isVisible()) positionBubble()
+    if (chatBar?.isVisible()) positionChatBar()
+    if (menuWindow?.isVisible()) positionMenu()
   })
 
   mainWindow.on('close', (event) => {
@@ -932,6 +940,8 @@ function applyConfig(cfg: PetConfig): void {
     if (!w.isDestroyed()) w.webContents.send('pet:config:update', cfg)
   }
   positionChatBar()
+  if (bubbleWindow?.isVisible()) positionBubble()
+  if (menuWindow?.isVisible()) positionMenu()
 }
 
 // ---------------------------------------------------------------- 气泡窗口
@@ -1918,10 +1928,12 @@ function createPanel(tab?: string, arg?: string): void {
   panelWindow = new BrowserWindow({ icon: stickerIcon('5.0.png'),
     width: 640,
     height: 430,
+    minWidth: 520,
+    minHeight: 360,
     show: false,
     frame: false,
-    resizable: false,
-    maximizable: false,
+    resizable: true,
+    maximizable: true,
     backgroundColor: '#0d1017',
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
