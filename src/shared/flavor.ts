@@ -16,7 +16,7 @@ export const FLAVOR_LABELS: Record<Flavor, Record<StatKey, string>> = {
     paraffin: '口渴',
     electron: '精力',
     mood: '心情',
-    oxidation: '氧化度',
+    oxidation: '脏污度',
     bond: '好感度'
   }
 }

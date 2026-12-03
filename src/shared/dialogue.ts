@@ -51,13 +51,13 @@ export interface ChatEffect {
 
 /** 特定台词会影响数值 */
 const RULES: Array<{ match: RegExp; effect: ChatEffect }> = [
-  { match: /(摸头|摸摸|乖|抱抱)/, effect: { mood: 4, bond: 1, toast: '心情 +4 · 亲和 +1' } },
-  { match: /(夸|可爱|好看|厉害|喜欢)/, effect: { mood: 3, bond: 1, toast: '心情 +3 · 亲和 +1' } },
+  { match: /(摸头|摸摸|乖|抱抱)/, effect: { mood: 4, bond: 1, toast: '心情 +4 · 好感度 +1' } },
+  { match: /(夸|可爱|好看|厉害|喜欢)/, effect: { mood: 3, bond: 1, toast: '心情 +3 · 好感度 +1' } },
   { match: /(吃饭|吃点什么|饿不饿)/, effect: { satiety: 5, toast: '饱食 +5' } },
   { match: /(睡|休息|困)/, effect: { electron: 5, toast: '电子 +5' } },
   { match: /(钠离子|Na\+|失电子)/, effect: { mood: -3, toast: '心情 −3（她不太喜欢这个称呼）' } },
   { match: /(扔进水里|丢水里|加水|遇水)/, effect: { mood: -4, toast: '心情 −4（别真的试）' } },
-  { match: /(抛光|擦一擦|变暗)/, effect: { mood: 2, bond: 1, toast: '心情 +2 · 亲和 +1' } }
+  { match: /(抛光|擦一擦|变暗)/, effect: { mood: 2, bond: 1, toast: '心情 +2 · 好感度 +1' } }
 ]
 
 export function chatEffect(text: string): ChatEffect | null {
@@ -91,7 +91,7 @@ const CHEM_PRESETS: PresetDialogue[] = [
     kind: 'buff',
     replyGood: '（眼睛亮了）哇，是新开的石蜡油！谢谢主人 (๑´ڡ`๑)',
     replyBad: '（小心接过）谢谢……不过这瓶好像开封有点久了？',
-    good: { mood: 5, bond: 2, toast: '心情 +5 · 亲和 +2' },
+    good: { mood: 5, bond: 2, toast: '心情 +5 · 好感度 +2' },
     bad: { mood: 1, toast: '心情 +1' }
   },
   {
@@ -101,7 +101,7 @@ const CHEM_PRESETS: PresetDialogue[] = [
     kind: 'buff',
     replyGood: '（开心地转圈）要要要！抛光完我肯定亮闪闪的 (✿◡‿◡)',
     replyBad: '（犹豫）今天有点累了……改天吧',
-    good: { mood: 6, bond: 2, toast: '心情 +6 · 亲和 +2' },
+    good: { mood: 6, bond: 2, toast: '心情 +6 · 好感度 +2' },
     bad: { mood: -2, toast: '心情 −2' }
   },
   {
@@ -111,7 +111,7 @@ const CHEM_PRESETS: PresetDialogue[] = [
     kind: 'random',
     replyGood: '（舒服地眯起眼）嗯——表面又变亮了，谢谢你',
     replyBad: '（躲开）诶诶，这个力道不对啦！',
-    good: { mood: 4, bond: 1, toast: '心情 +4 · 亲和 +1' },
+    good: { mood: 4, bond: 1, toast: '心情 +4 · 好感度 +1' },
     bad: { mood: -3, electron: -2, toast: '心情 −3 · 电子 −2' }
   },
   {
@@ -131,8 +131,8 @@ const CHEM_PRESETS: PresetDialogue[] = [
     kind: 'buff',
     replyGood: '（捂住嘴）真的吗？那……那就玩一会儿！',
     replyBad: '（摇头）不行不行，今天的任务还没做完呢',
-    good: { mood: 8, bond: 1, toast: '心情 +8 · 亲和 +1' },
-    bad: { mood: -1, bond: 1, toast: '心情 −1 · 亲和 +1' }
+    good: { mood: 8, bond: 1, toast: '心情 +8 · 好感度 +1' },
+    bad: { mood: -1, bond: 1, toast: '心情 −1 · 好感度 +1' }
   },
   {
     id: 'c6',
@@ -141,7 +141,7 @@ const CHEM_PRESETS: PresetDialogue[] = [
     kind: 'debuff',
     replyGood: '（支支吾吾）才、才没有！那是实验记录啦！',
     replyBad: '（脸红到耳根）呜……被发现了，好丢脸……',
-    good: { mood: -2, bond: 1, toast: '心情 −2 · 亲和 +1' },
+    good: { mood: -2, bond: 1, toast: '心情 −2 · 好感度 +1' },
     bad: { mood: -5, toast: '心情 −5' }
   },
   {
@@ -151,7 +151,7 @@ const CHEM_PRESETS: PresetDialogue[] = [
     kind: 'buff',
     replyGood: '（兴奋地拍手）哇——是钠的黄！好看好看！',
     replyBad: '（被吓了一跳）呜，太亮了……眼睛有点花',
-    good: { mood: 7, bond: 1, toast: '心情 +7 · 亲和 +1' },
+    good: { mood: 7, bond: 1, toast: '心情 +7 · 好感度 +1' },
     bad: { mood: -1, electron: -2, toast: '心情 −1 · 电子 −2' }
   },
   {
@@ -161,7 +161,7 @@ const CHEM_PRESETS: PresetDialogue[] = [
     kind: 'buff',
     replyGood: '（凑过来）好呀！我最近在背能级顺序哦',
     replyBad: '（打了个哈欠）唔……一看书就想睡',
-    good: { bond: 2, mood: 3, toast: '亲和 +2 · 心情 +3' },
+    good: { bond: 2, mood: 3, toast: '好感度 +2 · 心情 +3' },
     bad: { mood: -2, toast: '心情 −2' }
   },
   {
@@ -171,7 +171,7 @@ const CHEM_PRESETS: PresetDialogue[] = [
     kind: 'buff',
     replyGood: '（眯起眼睛）唔……手法越来越熟练了嘛 (๑•̀ㅂ•́)و✧',
     replyBad: '（别过头）头发会乱的啦……',
-    good: { mood: 4, bond: 2, toast: '心情 +4 · 亲和 +2' },
+    good: { mood: 4, bond: 2, toast: '心情 +4 · 好感度 +2' },
     bad: { mood: -1, toast: '心情 −1' }
   },
   {
@@ -181,7 +181,7 @@ const CHEM_PRESETS: PresetDialogue[] = [
     kind: 'buff',
     replyGood: '（接过来）谢谢！这个刚好能擦掉表层氧化膜~',
     replyBad: '（看了看）这个好像太粗了，会把我磨花的……',
-    good: { mood: 3, bond: 1, toast: '心情 +3 · 亲和 +1' },
+    good: { mood: 3, bond: 1, toast: '心情 +3 · 好感度 +1' },
     bad: { electron: -2, mood: -2, toast: '精力 −2 · 心情 −2' }
   },
   {
@@ -191,7 +191,7 @@ const CHEM_PRESETS: PresetDialogue[] = [
     kind: 'buff',
     replyGood: '（耳朵发红）诶、被夸了……嘿嘿',
     replyBad: '（低头）其实有个步骤我搞错了……',
-    good: { mood: 6, bond: 2, toast: '心情 +6 · 亲和 +2' },
+    good: { mood: 6, bond: 2, toast: '心情 +6 · 好感度 +2' },
     bad: { mood: -3, toast: '心情 −3' }
   },
   {
@@ -224,7 +224,7 @@ const NORMAL_PRESETS: PresetDialogue[] = [
     kind: 'buff',
     replyGood: '（眯起眼睛）嘿嘿……再摸一下嘛',
     replyBad: '（躲了一下）头发会乱的啦',
-    good: { mood: 5, bond: 2, toast: '心情 +5 · 亲和 +2' },
+    good: { mood: 5, bond: 2, toast: '心情 +5 · 好感度 +2' },
     bad: { mood: -1, toast: '心情 −1' }
   },
   {
@@ -234,7 +234,7 @@ const NORMAL_PRESETS: PresetDialogue[] = [
     kind: 'buff',
     replyGood: '（跳起来）好耶！玩什么玩什么？',
     replyBad: '（有点累）今天先不玩啦，想歇一会儿',
-    good: { mood: 7, bond: 1, toast: '心情 +7 · 亲和 +1' },
+    good: { mood: 7, bond: 1, toast: '心情 +7 · 好感度 +1' },
     bad: { mood: -2, electron: -1, toast: '心情 −2 · 精力 −1' }
   },
   {
@@ -254,7 +254,7 @@ const NORMAL_PRESETS: PresetDialogue[] = [
     kind: 'buff',
     replyGood: '（不好意思地笑）被发现了……嘿嘿',
     replyBad: '（低下头）其实今天有点摸鱼……',
-    good: { mood: 5, bond: 2, toast: '心情 +5 · 亲和 +2' },
+    good: { mood: 5, bond: 2, toast: '心情 +5 · 好感度 +2' },
     bad: { mood: -2, toast: '心情 −2' }
   },
   {
@@ -264,7 +264,7 @@ const NORMAL_PRESETS: PresetDialogue[] = [
     kind: 'debuff',
     replyGood: '（辩解）那叫闭目养神！',
     replyBad: '（脸红）呜……被发现了',
-    good: { mood: -1, bond: 1, toast: '心情 −1 · 亲和 +1' },
+    good: { mood: -1, bond: 1, toast: '心情 −1 · 好感度 +1' },
     bad: { mood: -4, toast: '心情 −4' }
   },
   {
@@ -284,7 +284,7 @@ const NORMAL_PRESETS: PresetDialogue[] = [
     kind: 'random',
     replyGood: '（笑得直不起腰）哈哈哈，好冷啊——再来一个！',
     replyBad: '（面无表情）……嗯，好冷。',
-    good: { mood: 6, bond: 1, toast: '心情 +6 · 亲和 +1' },
+    good: { mood: 6, bond: 1, toast: '心情 +6 · 好感度 +1' },
     bad: { mood: -2, toast: '心情 −2' }
   },
   {
@@ -304,7 +304,7 @@ const NORMAL_PRESETS: PresetDialogue[] = [
     kind: 'buff',
     replyGood: '（靠过来）就这样安静待着也挺好的',
     replyBad: '（有点坐不住）嗯……今天想一个人待会儿',
-    good: { mood: 4, bond: 3, toast: '心情 +4 · 亲和 +3' },
+    good: { mood: 4, bond: 3, toast: '心情 +4 · 好感度 +3' },
     bad: { mood: -1, toast: '心情 −1' }
   },
   {
@@ -324,7 +324,7 @@ const NORMAL_PRESETS: PresetDialogue[] = [
     kind: 'buff',
     replyGood: '（裹紧外套）嘿嘿，很暖和，谢谢你',
     replyBad: '（缩了缩）唔……我不太喜欢被盖住',
-    good: { mood: 5, bond: 2, electron: 3, toast: '心情 +5 · 亲和 +2 · 精力 +3' },
+    good: { mood: 5, bond: 2, electron: 3, toast: '心情 +5 · 好感度 +2 · 精力 +3' },
     bad: { mood: -2, toast: '心情 −2' }
   }
 ]

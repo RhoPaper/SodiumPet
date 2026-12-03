@@ -1714,6 +1714,33 @@ function bindStoreBroadcast(): void {
   const saveDir = path.join(HOME, 'save')
   let lastMirror = 0
   let lastAssets = 0
+  const backupDirFor = (name: string): string => {
+    const d = new Date()
+    const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const dir = path.join(saveDir, `${name}_${stamp}`)
+    fs.mkdirSync(dir, { recursive: true })
+    try {
+      for (const entry of fs.readdirSync(saveDir)) {
+        if (entry.startsWith(name + '_') && entry !== `${name}_${stamp}`) {
+          fs.rmSync(path.join(saveDir, entry), { recursive: true, force: true })
+        }
+      }
+    } catch {
+      /* 忽略 */
+    }
+    return dir
+  }
+  const copyProfileAssets = (base: string, dest: string): void => {
+    for (const sub of ['photos', 'knowledge', 'files']) {
+      const src = path.join(base, sub)
+      if (!fs.existsSync(src)) continue
+      try {
+        fs.cpSync(src, path.join(dest, sub), { recursive: true, force: true })
+      } catch (err) {
+        console.warn('[save] 同步失败', sub, err)
+      }
+    }
+  }
   const profileBase = (): string => path.join(HOME, 'data', 'profiles', String(store.getConfig().profile || 'default'))
   const profileName = (): string => {
     try {
@@ -1743,16 +1770,9 @@ function bindStoreBroadcast(): void {
       // 每隔 5 分钟同步一次图库/资料库（体积大，不能每次存档都拷）
       if (Date.now() - lastAssets > 5 * 60_000) {
         lastAssets = Date.now()
-        const dest = path.join(saveDir, name)
-        for (const sub of ['photos', 'knowledge', 'files']) {
-          const src = path.join(profileBase(), sub)
-          if (!fs.existsSync(src)) continue
-          try {
-            fs.cpSync(src, path.join(dest, sub), { recursive: true, force: true })
-          } catch (err) {
-            console.warn('[save] 同步失败', sub, err)
-          }
-        }
+        const dest = backupDirFor(name)
+        copyProfileAssets(profileBase(), dest)
+        fs.writeFileSync(path.join(dest, '备份说明.txt'), `备份时间：${new Date().toLocaleString()}\n档案：${name}\n内容：photos（图库）、knowledge（资料库）、files（文件）\n`, 'utf8')
       }
     } catch (err) {
       console.warn('[save] 镜像失败', err)
@@ -1784,6 +1804,12 @@ function bindStoreBroadcast(): void {
         }
         try {
           fs.copyFileSync(saveFile, path.join(HOME, 'save', name + '.json'))
+        } catch {
+          /* 忽略单个失败 */
+        }
+        try {
+          const dest = backupDirFor(name)
+          copyProfileAssets(base, dest)
         } catch {
           /* 忽略单个失败 */
         }
