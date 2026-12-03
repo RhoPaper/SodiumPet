@@ -1710,7 +1710,28 @@ function createStorageWindow(): void {
 }
 
 function bindStoreBroadcast(): void {
+  // 给用户一个看得见、方便备份的 save 目录：每次存档后同步一份
+  const saveDir = path.join(HOME, 'save')
+  let lastMirror = 0
+  const mirrorSave = (): void => {
+    if (Date.now() - lastMirror < 2000) return
+    lastMirror = Date.now()
+    try {
+      fs.mkdirSync(saveDir, { recursive: true })
+      fs.writeFileSync(path.join(saveDir, 'save.json'), JSON.stringify(store.snapshot(), null, 2), 'utf8')
+      fs.writeFileSync(
+        path.join(saveDir, 'README.txt'),
+        '这是给小钠存档做的镜像，方便备份。\n想恢复：把 save.json 复制回 data/profiles/<当前档案>/save.json 再启动。\n',
+        'utf8'
+      )
+    } catch (err) {
+      console.warn('[save] 镜像失败', err)
+    }
+  }
+  fs.mkdirSync(saveDir, { recursive: true })
+  mirrorSave()
   store.subscribe((s) => {
+    mirrorSave()
     for (const w of BrowserWindow.getAllWindows()) {
       if (!w.isDestroyed()) w.webContents.send('pet:state:update', s)
     }
@@ -2821,9 +2842,9 @@ function startDrag(): void {
       const area = screen.getDisplayMatching({ x, y, width: size[0], height: size[1] }).workArea
       const SNAP = 24
       if (Math.abs(x - area.x) <= SNAP) nx = area.x
-      else if (Math.abs(area.x + area.width - (x + size[0])) <= SNAP) nx = area.x + area.width - size[0]
+      else if (area.x + area.width - (x + size[0]) <= SNAP) nx = area.x + area.width - size[0]
       if (Math.abs(y - area.y) <= SNAP) ny = area.y
-      else if (Math.abs(area.y + area.height - (y + size[1])) <= SNAP) ny = area.y + area.height - size[1]
+      else if (area.y + area.height - (y + size[1]) <= SNAP) ny = area.y + area.height - size[1]
     }
     if (nx === lastX && ny === lastY) return
     lastX = nx
@@ -2850,10 +2871,10 @@ function stopDrag(): void {
     let y = b.y
     if (Math.abs(b.x - area.x) <= SNAP) x = area.x
     const rightGap = area.x + area.width - (b.x + b.width)
-    if (Math.abs(rightGap) <= SNAP) x = area.x + area.width - b.width
+    if (rightGap <= SNAP) x = area.x + area.width - b.width
     if (Math.abs(b.y - area.y) <= SNAP) y = area.y
     const bottomGap = area.y + area.height - (b.y + b.height)
-    if (Math.abs(bottomGap) <= SNAP) y = area.y + area.height - b.height
+    if (bottomGap <= SNAP) y = area.y + area.height - b.height
     if (x !== b.x || y !== b.y) {
       mainWindow.setPosition(Math.round(x), Math.round(y))
     }
