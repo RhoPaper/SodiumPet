@@ -2804,9 +2804,22 @@ function startDrag(): void {
     const x = Math.round(dragStartWin[0] + (c.x - dragStartCursor[0]))
     const y = Math.round(dragStartWin[1] + (c.y - dragStartCursor[1]))
     if (x === lastX && y === lastY) return // 没动就不调用，减少无效 setPosition
-    lastX = x
-    lastY = y
-    mainWindow.setPosition(x, y)
+    // 实时吸附：拖动过程中离屏幕边缘 24px 内就贴边（不用等松手）
+    let nx = x
+    let ny = y
+    if (store.getConfig().edgeSnap) {
+      const size = mainWindow.getSize()
+      const area = screen.getDisplayMatching({ x, y, width: size[0], height: size[1] }).workArea
+      const SNAP = 24
+      if (Math.abs(x - area.x) <= SNAP) nx = area.x
+      else if (Math.abs(area.x + area.width - (x + size[0])) <= SNAP) nx = area.x + area.width - size[0]
+      if (Math.abs(y - area.y) <= SNAP) ny = area.y
+      else if (Math.abs(area.y + area.height - (y + size[1])) <= SNAP) ny = area.y + area.height - size[1]
+    }
+    if (nx === lastX && ny === lastY) return
+    lastX = nx
+    lastY = ny
+    mainWindow.setPosition(Math.round(nx), Math.round(ny))
     positionBubble()
     positionChatBar()
     if (menuWindow?.isVisible()) positionMenu()
@@ -2834,9 +2847,18 @@ function stopDrag(): void {
     if (Math.abs(bottomGap) <= SNAP) y = area.y + area.height - b.height
     if (x !== b.x || y !== b.y) {
       mainWindow.setPosition(Math.round(x), Math.round(y))
+    }
+    // 位置可能被系统异步应用（多屏 DPI 下尤其明显），稍后再对齐一次浮动窗口
+    const align = (): void => {
       positionBubble()
       positionChatBar()
+      if (menuWindow?.isVisible()) positionMenu()
+      // 让渲染层按当前窗口尺寸重新布局一次，避免多次吸附后模型在窗口内偏移
+      mainWindow?.webContents.send('pet:config:update', store.getConfig())
     }
+    align()
+    setTimeout(align, 50)
+    setTimeout(align, 200)
   } catch (err) {
     console.warn('[snap] 吸附失败', err)
   }
