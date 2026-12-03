@@ -39,6 +39,7 @@ export default function Menu(): React.ReactElement {
     }
     void api()?.getConfig().then((c2) => {
       applyTheme(c2)
+      setFlavor(c2.flavorMode === 'normal' ? 'normal' : 'chemistry')
       const skinId = (c2 as { currentSkin?: string }).currentSkin || 'xiaona'
       void fetch('pet://skins/' + skinId + '/skin.json')
         .then((r) => (r.ok ? r.json() : null))
@@ -80,7 +81,7 @@ export default function Menu(): React.ReactElement {
       { label: '玩耍', tab: 'interact', arg: 'play' },
       { label: '听歌', action: 'music' }
     ],
-    shop: [{ label: '试剂店', tab: 'shop' }],
+    shop: [{ label: flavor === 'normal' ? '商店' : '试剂店', tab: 'shop' }],
     settings: [
       { label: '图形', tab: 'settings', arg: 'graphic' },
       { label: '角色', tab: 'settings', arg: 'role' },
@@ -148,7 +149,7 @@ export default function Menu(): React.ReactElement {
             className={`menu-item ${cat === c.id ? 'on' : ''}`}
             onClick={() => {
               if (c.id === 'shop') {
-                run({ label: '试剂店', tab: 'shop' })
+                run({ label: flavor === 'normal' ? '商店' : '试剂店', tab: 'shop' })
                 return
               }
               setCat((prev) => (prev === c.id ? null : c.id))
