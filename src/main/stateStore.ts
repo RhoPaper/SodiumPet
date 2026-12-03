@@ -69,8 +69,8 @@ export class StateStore {
 
     const elapsed = Math.min(Math.max((now - save.lastTick) / 1000, 0), OFFLINE_CAP_SECONDS)
     if (elapsed > 0) {
-      applyElapsed(save, elapsed, now)
-      console.log(`[state] 离线 ${Math.round(elapsed / 60)} 分钟已结算`)
+      applyElapsed(save, elapsed, now, false)
+      console.log(`[state] 离线 ${Math.round(elapsed / 60)} 分钟已结算（不计入累计在线）`)
     }
     save.lastTick = now
     return save

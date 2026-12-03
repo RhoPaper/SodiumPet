@@ -331,11 +331,12 @@ export const DEFAULT_CONFIG: PetConfig = {
   autoHideFullscreen: true
 }
 
-export function applyElapsed(save: PetSave, seconds: number, now = Date.now()): void {
+export function applyElapsed(save: PetSave, seconds: number, now = Date.now(), countPlaytime = true): void {
   if (seconds <= 0) return
   if (!save.counters) save.counters = {}
   const m = seconds / 60
-  save.playtimeMs += Math.max(0, seconds) * 1000
+  // 只有「程序开着」的时间才计入累计在线；关闭期间只结算状态掉落
+  if (countPlaytime) save.playtimeMs += Math.max(0, seconds) * 1000
   const s = save.stats
   const asleep = save.sleeping
   const slow = asleep ? 0.5 : 1
