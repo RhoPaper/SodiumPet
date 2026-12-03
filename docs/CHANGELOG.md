@@ -1,5 +1,19 @@
 # 变更记录
 
+## v0.1.9（路径安全 / IPC 校验 / asar 1.45 MB）
+
+**安全修复（来自 #6 / #7）**
+- `mediaStore.removeFile`、`KnowledgeBase.remove`、`removePhoto` 的路径穿越：统一走 `resolveUnder()` + `canDeleteUnder()`，`..\..\x` 删不到外部文件了
+- `files:open`、`kb:add` 的 `startsWith` 前缀绕过：改成 `path.relative` 语义校验（`files-evil\x` 不再放行）
+- `file:drop` 落盘名清洗：过滤 Windows 非法字符与保留名（CON/NUL/COM1…）
+- `pet://` 协议按 host 做扩展名白名单：skins/photos/stickers/data 不提供 `.js/.html`，只读的 `lib` 仍允许
+- IPC 增加发送方校验（`guardedHandle`/`guardedOn`）与窗口硬化（`hardenWindow`：禁新窗口、禁外部导航、拒权限申请），59 个 handle + 24 个 on 全部替换
+- 新增回归测试：`npm run test:path`（26 项）、`npm run test:ipc`（14 项）、`npm test`
+
+**体积**
+- `build.files` 加上 `!**/node_modules/**`，assets 不再重复打包（只走 extraResources）
+- `app.asar` 8.15 MB → **1.45 MB**，解压体积 372 MB → **366 MB**
+
 ## v0.1.8（包体瘦身）
 
 **安装包小了 38 MB**
