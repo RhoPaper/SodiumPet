@@ -148,7 +148,7 @@ function customSystemPrompt(
   const s = save.stats
   const state =
     flavor === 'normal'
-      ? `当前状态：饱食 ${Math.round(s.satiety)}/100，口渴 ${Math.round(s.paraffin)}/100，精力 ${Math.round(s.electron)}/100，心情 ${Math.round(s.mood)}/100，清洁 ${Math.round(100 - s.oxidation)}/100，好感 ${Math.round(s.bond)}/100。现在是${period}。`
+      ? `当前状态：饱食 ${Math.round(s.satiety)}/100，口渴 ${Math.round(s.paraffin)}/100，精力 ${Math.round(s.electron)}/100，心情 ${Math.round(s.mood)}/100，脏污 ${Math.round(s.oxidation)}/100，好感 ${Math.round(s.bond)}/100。现在是${period}。`
       : `当前状态：饱食度 ${Math.round(s.satiety)}/100，石蜡油 ${Math.round(s.paraffin)}/100，电子数 ${Math.round(s.electron)}/100，心情 ${Math.round(s.mood)}/100，氧化度 ${Math.round(s.oxidation)}/100，好感度 ${Math.round(s.bond)}/100。等级 Lv.${levelOf(save.exp)}，经费 ${save.money} 元。现在是${period}。`
   return [
     prompt,

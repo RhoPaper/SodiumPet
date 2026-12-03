@@ -445,7 +445,8 @@ export default function Panel(): React.ReactElement {
             {ORDER.map((key) => {
               const meta = STAT_META[key]
               const raw = state.stats[key]
-              const value = flavor === 'normal' && key === 'oxidation' ? Math.round(100 - raw) : Math.round(raw)
+              // 普通文本叫「脏污度」，数值本身就是越高越脏，不再做反向显示
+              const value = Math.round(raw)
               const rate = tickRates(state.stats)[key] * 60
               return (
                 <div className="stat" key={key}>
