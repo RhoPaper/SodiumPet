@@ -133,7 +133,27 @@ function resolveHome(): string {
   const legacySaves = [legacyWinDir, appDataDir].filter(hasExistingSave)
   const marker = readDataDirMarker()
 
+  const installedMarker = isWin && app.isPackaged && fs.existsSync(path.join(exeDir, 'installed.marker'))
+  // 安装版：数据放 %APPDATA%，安装目录只放程序，覆盖安装和卸载都不会动存档
+  if (installedMarker) {
+    if (!hasExistingSave(appDataDir) && hasExistingSave(exeDir)) {
+      try {
+        fs.mkdirSync(appDataDir, { recursive: true })
+        for (const sub of ['data', 'skins', 'save', 'cache']) {
+          const src = path.join(exeDir, sub)
+          if (fs.existsSync(src)) {
+            fs.cpSync(src, path.join(appDataDir, sub), { recursive: true, force: true })
+          }
+        }
+        console.log('[pet] 安装版：已把安装目录的数据迁移到', appDataDir)
+      } catch (err) {
+        console.warn('[pet] 数据迁移失败，继续用安装目录', err)
+      }
+    }
+  }
+
   const candidates: string[] = [process.env.SODIUM_PET_HOME as string, marker]
+  if (installedMarker) candidates.push(appDataDir)
   if (!app.isPackaged && isWin) candidates.push(legacyWinDir)
 
   if (isWin && app.isPackaged) {
