@@ -23,6 +23,7 @@ export interface PetApi {
   dataInfo: () => Promise<{ home: string; portable: boolean }>
   getHotkey: () => Promise<string>
   repairSkins: () => Promise<{ ok: boolean; repaired: string[]; missing: string[]; error?: string }>
+  previewEvent: (id: string) => Promise<{ ok: boolean; error?: string }>
   chooseDataDir: () => Promise<{ ok: boolean; target?: string; error?: string; canceled?: boolean; skipped?: string[] }>
   relaunchApp: () => void
   openDataDir: () => void

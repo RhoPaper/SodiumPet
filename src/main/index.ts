@@ -28,7 +28,7 @@ import {
   type CustomEventDef,
   type EffectDelta
 } from '../shared/catalog'
-import { mergeCatalog, type ModFile } from '../shared/mod'
+import { mergeCatalog, type ModFile, validateMod } from '../shared/mod'
 import { elementOf } from '../shared/elements'
 import { desktopCapturer } from 'electron'
 import { shell, dialog } from 'electron'
@@ -257,8 +257,13 @@ try {
   let merged = snapshotCatalog()
   for (const f of fs.readdirSync(modsDir).filter((n) => n.endsWith('.json'))) {
     try {
-      const mod = JSON.parse(fs.readFileSync(path.join(modsDir, f), 'utf8')) as ModFile
-      merged = mergeCatalog({ items: merged.items ?? [], jobs: merged.jobs ?? [] }, mod)
+      const parsed = JSON.parse(fs.readFileSync(path.join(modsDir, f), 'utf8'))
+      const checked = validateMod(parsed)
+      if (!checked.ok || !checked.mod) {
+        console.warn('[mod] 跳过无效 MOD', f, checked.error)
+        continue
+      }
+      merged = mergeCatalog({ items: merged.items ?? [], jobs: merged.jobs ?? [] }, checked.mod)
     } catch (err) {
       console.error('[mod] 加载失败', f, err)
     }
@@ -930,7 +935,11 @@ function applyConfig(cfg: PetConfig): void {
     width,
     height
   })
-  console.log('[config] bounds', mainWindow.getBounds(), 'dpr', screen.getPrimaryDisplay().scaleFactor)
+  try {
+    if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!cfg.autoStart })
+  } catch (err) {
+    console.warn('[autostart] 设置失败', err)
+  }
   mainWindow.setAlwaysOnTop(cfg.topmost, 'screen-saver')
   mainWindow.setIgnoreMouseEvents(
     cfg.clickThrough,
@@ -2558,6 +2567,12 @@ function registerIpc(): void {
   guardedOn(ipcMain, 'pet:data:open', () => void shell.openPath(HOME))
   guardedHandle(ipcMain, 'pet:hotkey:get', () => petHotkey)
   guardedHandle(ipcMain, 'pet:skins:repair', () => ensureSkins(true))
+  guardedHandle(ipcMain, 'pet:event:preview', (_e, id: string) => {
+    const ev = getCustomEvents().find((x) => x.id === String(id))
+    if (!ev) return { ok: false, error: '找不到这个事件' }
+    fireCustomEvent(ev)
+    return { ok: true }
+  })
   guardedHandle(ipcMain, 'pet:data:choose', async () => {
     const res = await dialog.showOpenDialog({
       title: '选择数据目录（存档 / 皮肤会复制过去，旧的不会删）',
@@ -2802,6 +2817,28 @@ function stopDrag(): void {
   if (dragTimer) {
     clearInterval(dragTimer)
     dragTimer = null
+  }
+  // 边缘吸附：离屏幕边缘 24px 以内就贴上去（设置里可关）
+  if (!mainWindow || !store.getConfig().edgeSnap) return
+  try {
+    const b = mainWindow.getBounds()
+    const area = screen.getDisplayMatching(b).workArea
+    const SNAP = 24
+    let x = b.x
+    let y = b.y
+    if (Math.abs(b.x - area.x) <= SNAP) x = area.x
+    const rightGap = area.x + area.width - (b.x + b.width)
+    if (Math.abs(rightGap) <= SNAP) x = area.x + area.width - b.width
+    if (Math.abs(b.y - area.y) <= SNAP) y = area.y
+    const bottomGap = area.y + area.height - (b.y + b.height)
+    if (Math.abs(bottomGap) <= SNAP) y = area.y + area.height - b.height
+    if (x !== b.x || y !== b.y) {
+      mainWindow.setPosition(Math.round(x), Math.round(y))
+      positionBubble()
+      positionChatBar()
+    }
+  } catch (err) {
+    console.warn('[snap] 吸附失败', err)
   }
 }
 

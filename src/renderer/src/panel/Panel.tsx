@@ -1069,6 +1069,22 @@ export default function Panel(): React.ReactElement {
                         onChange={(e) => void patchConfig({ autoHideFullscreen: e.target.checked })}
                       />
                     </div>
+                    <div className="toggle-row">
+                      <span>拖到屏幕边缘时自动吸附</span>
+                      <input
+                        type="checkbox"
+                        checked={cfg.edgeSnap !== false}
+                        onChange={(e) => void patchConfig({ edgeSnap: e.target.checked })}
+                      />
+                    </div>
+                    <div className="toggle-row">
+                      <span>开机自启</span>
+                      <input
+                        type="checkbox"
+                        checked={!!cfg.autoStart}
+                        onChange={(e) => void patchConfig({ autoStart: e.target.checked })}
+                      />
+                    </div>
                     <p className="tips">
                       显示模式变化时（切全屏多半会触发）自动把她收起来，退出游戏后再放回来。
                       独占全屏下 Windows 不允许任何窗口覆盖，玩游戏建议用「无边框窗口」模式；

@@ -291,6 +291,10 @@ export interface PetConfig {
   cropRight: number
   topmost: boolean
   clickThrough: boolean
+  /** 开机自启 */
+  autoStart: boolean
+  /** 拖到屏幕边缘时自动吸附 */
+  edgeSnap: boolean
   /** 显示模式变化（多为游戏切全屏）时自动收起桌宠 */
   autoHideFullscreen: boolean
   panelPos?: { x: number; y: number }
@@ -322,6 +326,8 @@ export const DEFAULT_CONFIG: PetConfig = {
   cropRight: 0,
   topmost: true,
   clickThrough: false,
+  autoStart: false,
+  edgeSnap: true,
   autoHideFullscreen: true
 }
 

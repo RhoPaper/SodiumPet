@@ -24,6 +24,7 @@ export interface PetBridge {
   dataInfo: () => Promise<{ home: string; portable: boolean }>
   getHotkey: () => Promise<string>
   repairSkins: () => Promise<{ ok: boolean; repaired: string[]; missing: string[]; error?: string }>
+  previewEvent: (id: string) => Promise<{ ok: boolean; error?: string }>
   chooseDataDir: () => Promise<{ ok: boolean; target?: string; error?: string; canceled?: boolean; skipped?: string[] }>
   relaunchApp: () => void
   openDataDir: () => void
@@ -145,6 +146,7 @@ contextBridge.exposeInMainWorld('pet', {
   dataInfo: () => ipcRenderer.invoke('pet:data:info'),
   getHotkey: () => ipcRenderer.invoke('pet:hotkey:get'),
   repairSkins: () => ipcRenderer.invoke('pet:skins:repair'),
+  previewEvent: (id: string) => ipcRenderer.invoke('pet:event:preview', id),
   chooseDataDir: () => ipcRenderer.invoke('pet:data:choose'),
   relaunchApp: () => ipcRenderer.send('pet:app:relaunch'),
   openDataDir: () => ipcRenderer.send('pet:data:open'),

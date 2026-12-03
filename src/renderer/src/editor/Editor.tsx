@@ -788,9 +788,24 @@ export default function Editor(): React.ReactElement {
                       />
                     ))}
                   </div>
-                  <button className="mini" onClick={() => setEvents((arr) => arr.filter((_, j) => j !== i))}>
-                    删除这个事件
-                  </button>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      className="mini"
+                      onClick={() => {
+                        void api()
+                          ?.previewEvent(ev.id)
+                          .then((r) => {
+                            setToast(r?.ok ? '已触发：' + ev.name : r?.error || '触发失败')
+                            window.setTimeout(() => setToast(''), 2000)
+                          })
+                      }}
+                    >
+                      预览触发
+                    </button>
+                    <button className="mini" onClick={() => setEvents((arr) => arr.filter((_, j) => j !== i))}>
+                      删除这个事件
+                    </button>
+                  </div>
                 </div>
               ))}
 

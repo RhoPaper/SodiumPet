@@ -39,3 +39,22 @@ export function mergeCatalog(
   }
   return { items, jobs }
 }
+
+
+/** 轻量 schema 校验：坏 MOD 直接拒绝，不让它污染目录 */
+export function validateMod(raw: unknown): { ok: boolean; mod?: ModFile; error?: string } {
+  if (!raw || typeof raw !== 'object') return { ok: false, error: '不是 JSON 对象' }
+  const m = raw as Record<string, unknown>
+  const isStrArr = (v: unknown): boolean => Array.isArray(v) && v.every((x) => typeof x === 'string')
+  const isItemArr = (v: unknown): boolean =>
+    Array.isArray(v) && v.every((x) => x && typeof x === 'object' && typeof (x as any).id === 'string' && typeof (x as any).name === 'string')
+  const isJobArr = (v: unknown): boolean =>
+    Array.isArray(v) && v.every((x) => x && typeof x === 'object' && typeof (x as any).id === 'string' && typeof (x as any).name === 'string')
+
+  if (m.items !== undefined && !isItemArr(m.items)) return { ok: false, error: 'items 格式不对（需要 {id,name,...} 数组）' }
+  if (m.jobs !== undefined && !isJobArr(m.jobs)) return { ok: false, error: 'jobs 格式不对（需要 {id,name,...} 数组）' }
+  if (m.removeItems !== undefined && !isStrArr(m.removeItems)) return { ok: false, error: 'removeItems 需要字符串数组' }
+  if (m.removeJobs !== undefined && !isStrArr(m.removeJobs)) return { ok: false, error: 'removeJobs 需要字符串数组' }
+  if (m.levels !== undefined && (typeof m.levels !== 'object' || m.levels === null)) return { ok: false, error: 'levels 需要对象' }
+  return { ok: true, mod: m as ModFile }
+}
