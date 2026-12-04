@@ -481,7 +481,9 @@ export function useItem(save: PetSave, itemId: string): ActionResult {
   save.inventory[itemId] = count - 1
   const factor = item.liked ? 1.2 : 1
   for (const [k, v] of Object.entries(item.effects)) {
-    save.stats[k as StatKey] = clampStat(save.stats[k as StatKey] + Math.round(v * factor), save)
+    // 心情/精力类道具原加成偏低，正向效果 ×1.5（负向惩罚不变）
+    const boost = (k === 'mood' || k === 'electron') && v > 0 ? 1.5 : 1
+    save.stats[k as StatKey] = clampStat(save.stats[k as StatKey] + Math.round(v * factor * boost), save)
   }
   save.exp += item.exp ?? Math.min(15, Math.max(2, Math.round(item.price / 4)))
   return {

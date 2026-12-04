@@ -174,6 +174,7 @@ export default function Panel(): React.ReactElement {
   const [newSkin, setNewSkin] = useState('xiaona')
   const [renamePid, setRenamePid] = useState('')
   const [sortBy, setSortBy] = useState<'default' | 'name' | 'price-asc' | 'price-desc'>('default')
+  const [effFilter, setEffFilter] = useState<'all' | 'satiety' | 'paraffin' | 'mood' | 'electron' | 'bond' | 'oxidation'>('all')
   const [setSec, setSetSec] = useState<'graphic' | 'interact' | 'text' | 'role' | 'save' | 'ai' | 'kb'>('graphic')
   const [setQuery, setSetQuery] = useState('')
   const [mods, setMods] = useState<string[]>([])
@@ -805,6 +806,26 @@ export default function Panel(): React.ReactElement {
                     {c === 'all' ? '全部' : catLabel(c)}
                   </button>
                 ))}
+                <div className="side-title">按效果筛选</div>
+                {(
+                  [
+                    ['all', '全部效果'],
+                    ['satiety', '增加饱食'],
+                    ['paraffin', '水分/石蜡油'],
+                    ['mood', '增加心情'],
+                    ['electron', '增加精力'],
+                    ['bond', '增加好感'],
+                    ['oxidation', '降低脏污/氧化']
+                  ] as const
+                ).map(([k, label]) => (
+                  <button
+                    key={k}
+                    className={'side-item' + (effFilter === k ? ' on' : '')}
+                    onClick={() => setEffFilter(k)}
+                  >
+                    {label}
+                  </button>
+                ))}
                 <div className="side-title">排序方式</div>
                 {([
                   ['default', '按默认'],
@@ -824,6 +845,12 @@ export default function Panel(): React.ReactElement {
               <div className="store-main">
                 <div className="shop-grid wide">
                   {ITEMS.filter((i) => cat === 'all' || i.category === cat)
+                    .filter((i) => {
+                      if (effFilter === 'all') return true
+                      const v = i.effects?.[effFilter as keyof typeof i.effects]
+                      if (effFilter === 'oxidation') return typeof v === 'number' && v < 0
+                      return typeof v === 'number' && v > 0
+                    })
                     .slice()
                     .sort((a, b) => {
                       if (sortBy === 'name') return itemName(a).localeCompare(itemName(b), 'zh')
@@ -1857,7 +1884,7 @@ export default function Panel(): React.ReactElement {
                           保存 AI 设置
                         </button>
                         <p className="tips">
-                          密钥只存在本机 data/llm.json。没配置时她会用本地台词回你。
+                          密钥只存在本机的存档目录（data/profiles/&lt;档案&gt;/llm.json），可用系统凭据加密。没配置时她会用本地台词回你。
                         </p>
                       </>
                     )}
