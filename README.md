@@ -24,10 +24,26 @@
 |---|---|---|
 | Windows 10/11 | 官方版本，本仓库 | 就是这里 |
 | Linux（X11 / Wayland） | 社区移植版（XWayland + KDE 全局光标桥接 + 安装脚本） | [git.hinomori-minori.com/deepseek/SodiumPet](https://git.hinomori-minori.com/deepseek/SodiumPet) |
+| Android 8.0+ | 社区移植版（WebView 复用同一套界面 + 悬浮桌宠，作者发布 APK） | [gaoteng189/SodiumPet](https://github.com/gaoteng189/SodiumPet) |
 
 > **Linux 版说明**：由社区基于本仓库移植，新增 Linux 桌面支持——默认通过 XWayland 保留透明置顶 / 拖拽 / 鼠标穿透，KDE Plasma 下用 KWin 脚本桥接全局光标，附 `scripts/linux/install.sh` 一键安装与自启动。本仓库保持 Windows 官方版本；Linux 相关问题请到该移植仓库提 issue。
 >
+> **Android 版说明**：由社区开发者 [gaoteng189](https://github.com/gaoteng189/SodiumPet) 移植，用 WebView 复用本项目的渲染层，新增 Android 悬浮窗与完整面板，源码在同一仓库的 `android/` 目录，APK 见其 Releases。
+>
+> ⚠️ 移动版为**社区维护**，不属于本仓库的官方支持范围；安装 APK 需要允许「未知来源」，请自行判断风险（代码基于本仓库 MIT 许可，可自行审查）。
+>
 > 欢迎把自己的移植 / 分支告诉我，我会加进这张表（请注明基于的 commit 与许可）。
+
+## 社区移植 / 分支
+
+| 平台 | 仓库 | 说明 |
+|---|---|---|
+| Linux（X11 / Wayland） | [git.hinomori-minori.com/deepseek/SodiumPet](https://git.hinomori-minori.com/deepseek/SodiumPet) | XWayland + KDE 全局光标桥接 + 一键安装脚本 |
+| Android 8.0+ | [gaoteng189/SodiumPet](https://github.com/gaoteng189/SodiumPet) | WebView 复用界面 + 悬浮窗，`android/` 目录，APK 在 Releases |
+
+- 以上均为**社区维护**，不属于本仓库的官方支持范围，问题请到对应仓库反馈；
+- 采用本项目的 MIT 许可，欢迎自行审查与二次分发；
+- 想加入这张表？提 issue 或 PR，注明平台、仓库地址和基于的 commit 即可。
 
 ## 下载（Windows 直接可运行）
 
