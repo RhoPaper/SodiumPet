@@ -219,6 +219,15 @@ export const ITEMS: Item[] = [
   { id: 'flamepin', icon: '🎇', name: '焰色反应标本', category: 'gift', price: 120, desc: '钠的黄色焰，装在小瓶里', effects: { mood: 20, bond: 8 }, descNormal: '橙色的小挂件，挂在包上' }
 ]
 
+// 心情 / 精力类道具正向加成统一 ×1.5（写进数据，商店、背包、编辑器显示一致）
+for (const it of ITEMS) {
+  const eff = it.effects as Record<string, number>
+  for (const k of ['mood', 'electron']) {
+    const v = eff?.[k]
+    if (typeof v === 'number' && v > 0) eff[k] = Math.round(v * 1.5)
+  }
+}
+
 export function itemById(id: string): Item | undefined {
   return ITEMS.find((i) => i.id === id)
 }
@@ -481,9 +490,7 @@ export function useItem(save: PetSave, itemId: string): ActionResult {
   save.inventory[itemId] = count - 1
   const factor = item.liked ? 1.2 : 1
   for (const [k, v] of Object.entries(item.effects)) {
-    // 心情/精力类道具原加成偏低，正向效果 ×1.5（负向惩罚不变）
-    const boost = (k === 'mood' || k === 'electron') && v > 0 ? 1.5 : 1
-    save.stats[k as StatKey] = clampStat(save.stats[k as StatKey] + Math.round(v * factor * boost), save)
+    save.stats[k as StatKey] = clampStat(save.stats[k as StatKey] + Math.round(v * factor), save)
   }
   save.exp += item.exp ?? Math.min(15, Math.max(2, Math.round(item.price / 4)))
   return {

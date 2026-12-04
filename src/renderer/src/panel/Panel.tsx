@@ -810,12 +810,12 @@ export default function Panel(): React.ReactElement {
                 {(
                   [
                     ['all', '全部效果'],
-                    ['satiety', '增加饱食'],
-                    ['paraffin', '水分/石蜡油'],
-                    ['mood', '增加心情'],
-                    ['electron', '增加精力'],
-                    ['bond', '增加好感'],
-                    ['oxidation', '降低脏污/氧化']
+                    ['satiety', FLAVOR_LABELS[flavor].satiety],
+                    ['paraffin', FLAVOR_LABELS[flavor].paraffin],
+                    ['mood', FLAVOR_LABELS[flavor].mood],
+                    ['electron', FLAVOR_LABELS[flavor].electron],
+                    ['bond', FLAVOR_LABELS[flavor].bond],
+                    ['oxidation', flavor === 'normal' ? '降低脏污' : '降低氧化']
                   ] as const
                 ).map(([k, label]) => (
                   <button
