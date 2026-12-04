@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  CATEGORY_LABEL,
+  statCapForLevel,CATEGORY_LABEL,
   DESIGN_H,
   DESIGN_W,
   ITEMS,
@@ -447,18 +447,19 @@ export default function Panel(): React.ReactElement {
               const raw = state.stats[key]
               // 普通文本叫「脏污度」，数值本身就是越高越脏，不再做反向显示
               const value = Math.round(raw)
+              const cap = statCapForLevel(level)
               const rate = tickRates(state.stats)[key] * 60
               return (
                 <div className="stat" key={key}>
                   <div className="stat-top">
                     <span className="stat-label">{FLAVOR_LABELS[flavor][key]}</span>
                     <span className="stat-value">
-                      {value}
+                      {value}/{cap}
                       <em className="rate">{rate >= 0 ? '+' : ''}{rate.toFixed(2)}/min</em>
                     </span>
                   </div>
                   <div className="bar">
-                    <i style={{ width: `${value}%`, background: meta.color }} />
+                    <i style={{ width: `${Math.min(100, (value / cap) * 100)}%`, background: meta.color }} />
                   </div>
                 </div>
               )

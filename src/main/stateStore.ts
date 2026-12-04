@@ -11,6 +11,7 @@ import {
   startJob,
   useItem,
   cancelJob,
+  statCap,
   type ActionResult,
   type PetConfig,
   type PetSave
@@ -342,12 +343,12 @@ export class StateStore {
     oxidation?: number
   }): void {
     const s = this.save.stats
-    if (e.mood) s.mood = Math.max(0, Math.min(100, s.mood + e.mood))
-    if (e.paraffin) s.paraffin = Math.max(0, Math.min(100, s.paraffin + e.paraffin))
-    if (e.bond) s.bond = Math.max(0, Math.min(100, s.bond + e.bond))
-    if (e.electron) s.electron = Math.max(0, Math.min(100, s.electron + e.electron))
-    if (e.satiety) s.satiety = Math.max(0, Math.min(100, s.satiety + e.satiety))
-    if (e.oxidation) s.oxidation = Math.max(0, Math.min(100, s.oxidation + e.oxidation))
+    if (e.mood) s.mood = Math.max(0, Math.min(statCap(this.save), s.mood + e.mood))
+    if (e.paraffin) s.paraffin = Math.max(0, Math.min(statCap(this.save), s.paraffin + e.paraffin))
+    if (e.bond) s.bond = Math.max(0, Math.min(statCap(this.save), s.bond + e.bond))
+    if (e.electron) s.electron = Math.max(0, Math.min(statCap(this.save), s.electron + e.electron))
+    if (e.satiety) s.satiety = Math.max(0, Math.min(statCap(this.save), s.satiety + e.satiety))
+    if (e.oxidation) s.oxidation = Math.max(0, Math.min(statCap(this.save), s.oxidation + e.oxidation))
     this.emit()
     this.saveNow()
   }
