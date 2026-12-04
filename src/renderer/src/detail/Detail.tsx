@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
-import { ITEMS, JOBS, expProgress, jobMaxMult, levelOf } from '../../../shared/petState'
+import { ITEMS, JOBS, expProgress, jobMaxMult, levelOf, statCapForLevel } from '../../../shared/petState'
 import type { PetSave } from '../../../shared/petState'
 import { LEVEL_CAP_NORMAL } from '../../../shared/petState'
 import { ELEMENT_FLAVOR } from '../../../shared/elementFlavor'
@@ -162,6 +162,7 @@ export default function Detail(): React.ReactElement {
   if (!state) return <div className="detail">加载中…</div>
 
   const level = levelOf(state.exp)
+  const cap = statCapForLevel(level)
   const prog = expProgress(state.exp)
 
   const playH = Math.floor(state.playtimeMs / 3600000)
@@ -262,7 +263,9 @@ export default function Detail(): React.ReactElement {
               (k) => (
                 <div className="summary-cell" key={k}>
                   <span className="summary-label">{FLAVOR_LABELS[flavor][k]}</span>
-                  <span className="summary-value">{Math.round(state.stats[k])}</span>
+                  <span className="summary-value">
+                    {Math.round(state.stats[k])}/{cap}
+                  </span>
                 </div>
               )
             )}
