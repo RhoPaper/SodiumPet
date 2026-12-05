@@ -57,6 +57,7 @@ export interface PetBridge {
   openChatLog: () => void
   getChatHistory: () => Promise<Array<{ role: 'user' | 'assistant'; text: string; at: number }>>
   clearChatHistory: () => Promise<Array<{ role: 'user' | 'assistant'; text: string; at: number }>>
+  onChatLogUpdated: (cb: () => void) => () => void
   chooseMusicDir: () => Promise<{ dir: string; dirs?: Array<{ path: string; name: string }>; tracks: Array<{ name: string; file: string; dirName?: string }> }>
   removeMusicDir: (path: string) => Promise<{ dir: string; dirs?: Array<{ path: string; name: string }>; tracks: Array<{ name: string; file: string; dirName?: string }> }>
   listMusic: () => Promise<{ dir: string; dirs?: Array<{ path: string; name: string }>; tracks: Array<{ name: string; file: string; dirName?: string }> }>
@@ -188,6 +189,11 @@ contextBridge.exposeInMainWorld('pet', {
   openChatLog: () => ipcRenderer.send('pet:chatlog:open'),
   getChatHistory: () => ipcRenderer.invoke('pet:chatlog:list'),
   clearChatHistory: () => ipcRenderer.invoke('pet:chatlog:clear'),
+  onChatLogUpdated: (cb: () => void) => {
+    const fn = (): void => cb()
+    ipcRenderer.on('pet:chatlog:updated', fn)
+    return () => ipcRenderer.removeListener('pet:chatlog:updated', fn)
+  },
   chooseMusicDir: () => ipcRenderer.invoke('pet:music:choose'),
   removeMusicDir: (target: string) => ipcRenderer.invoke('pet:music:remove', target),
   listMusic: () => ipcRenderer.invoke('pet:music:list'),

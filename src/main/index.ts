@@ -1686,6 +1686,7 @@ function appendChatHistory(role: 'user' | 'assistant', text: string): void {
     const list = readChatHistory()
     list.push({ role, text, at: Date.now() })
     fs.writeFileSync(chatHistoryPath(), JSON.stringify(list.slice(-400), null, 2), 'utf8')
+    chatLogWindow?.webContents.send('pet:chatlog:updated')
   } catch (err) {
     console.error('[chatlog] 写入失败', err)
   }
