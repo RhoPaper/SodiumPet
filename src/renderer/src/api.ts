@@ -53,8 +53,9 @@ export interface PetApi {
     nextAt: number
   }>
   openMusic: () => void
-  chooseMusicDir: () => Promise<{ dir: string; tracks: Array<{ name: string; file: string }> }>
-  listMusic: () => Promise<{ dir: string; tracks: Array<{ name: string; file: string }> }>
+  chooseMusicDir: () => Promise<{ dir: string; dirs?: Array<{ path: string; name: string }>; tracks: Array<{ name: string; file: string; dirName?: string }> }>
+  removeMusicDir: (path: string) => Promise<{ dir: string; dirs?: Array<{ path: string; name: string }>; tracks: Array<{ name: string; file: string; dirName?: string }> }>
+  listMusic: () => Promise<{ dir: string; dirs?: Array<{ path: string; name: string }>; tracks: Array<{ name: string; file: string; dirName?: string }> }>
   getMusicBase: () => Promise<string>
   getMusicPlaylist: () => Promise<Array<{ name: string; file: string }>>
   addMusicPlaylist: (t: { name: string; file: string }) => Promise<Array<{ name: string; file: string }>>

@@ -26,6 +26,7 @@ function parseLrc(raw: string): LrcLine[] {
 
 export default function Music(): React.ReactElement {
   const [dir, setDir] = useState('')
+  const [dirs, setDirs] = useState<Array<{ path: string; name: string }>>([])
   const [tracks, setTracks] = useState<Track[]>([])
   const [idx, setIdx] = useState(0)
   const [playing, setPlaying] = useState(false)
@@ -64,10 +65,12 @@ export default function Music(): React.ReactElement {
       ?.listMusic()
       .then((d) => {
         setDir(d.dir)
+        setDirs(d.dirs ?? [])
         setTracks(d.tracks)
       })
     const offList = api()?.onMusicList((d) => {
       setDir(d.dir)
+      setDirs(d.dirs ?? [])
       setTracks(d.tracks)
       setIdx(0)
     })
@@ -158,8 +161,8 @@ export default function Music(): React.ReactElement {
           本地音乐 <span className="music-count">共 {tracks.length} 首</span>
         </div>
         <div className="music-actions">
-          <button className="mini" onClick={() => void api()?.chooseMusicDir()}>
-            选择本地文件夹
+          <button className="mini" onClick={() => void api()?.chooseMusicDir().then(applyList)}>
+            添加音乐文件夹
           </button>
           <button className="mini" onClick={() => api()?.openLyric()}>
             歌词浮窗
@@ -174,7 +177,21 @@ export default function Music(): React.ReactElement {
         <section className="music-main">
           <div className="music-now">
             <div className="music-now-title">{current ? current.name : '还没有选择歌曲'}</div>
-            <div className="music-now-dir">{dir || '（点右上角选择本地音乐文件夹）'}</div>
+            <div className="music-now-dir">
+            {dirs.length === 0 && '（点右上角添加音乐文件夹）'}
+            {dirs.map((d) => (
+              <span key={d.path} className="music-dir-chip" title={d.path}>
+                {d.name}
+                <button
+                  className="music-dir-x"
+                  title="移除这个文件夹"
+                  onClick={() => void api()?.removeMusicDir(d.path).then(applyList)}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
             <div className="music-lyric">{currentLine || (lrc.length === 0 ? '暂无歌词（可用同名 .lrc 文件）' : '...')}</div>
           </div>
 

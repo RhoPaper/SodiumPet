@@ -448,10 +448,10 @@ function registerProtocol(): void {
         abs = path.join(dir, rel)
         root = dir
       } else if (url.host === 'music') {
-        const dir = readMusicDir()
-        if (!dir) return new Response('no music dir', { status: 404 })
-        abs = path.join(dir, rel)
-        root = dir
+        const resolved = resolveMusicFile(rel)
+        if (!resolved) return new Response('no music dir', { status: 404 })
+        abs = resolved
+        root = path.dirname(resolved)
       } else if (url.host === 'data') {
         abs = path.join(HOME, 'data', rel)
         root = path.join(HOME, 'data')
@@ -1510,21 +1510,68 @@ function musicConfigPath(): string {
   return path.join(HOME, 'data', 'music.json')
 }
 
-function readMusicDir(): string {
-  try {
-    const cfg = JSON.parse(fs.readFileSync(musicConfigPath(), 'utf8')) as { dir?: string }
-    if (cfg.dir && fs.existsSync(cfg.dir)) return cfg.dir
-  } catch {
-    /* 忽略 */
-  }
-  return ''
+export interface MusicDirEntry {
+  path: string
+  name: string
 }
 
-function scanMusic(): { dir: string; tracks: Array<{ name: string; file: string }> } {
-  const dir = readMusicDir()
-  if (!dir) return { dir: '', tracks: [] }
-  const tracks: Array<{ name: string; file: string }> = []
-  const walk = (folder: string, rel: string): void => {
+/** 读取所有音乐目录（兼容旧的单 dir 配置） */
+function readMusicDirs(): MusicDirEntry[] {
+  try {
+    const cfg = JSON.parse(fs.readFileSync(musicConfigPath(), 'utf8')) as {
+      dirs?: MusicDirEntry[]
+      dir?: string
+    }
+    let list = Array.isArray(cfg.dirs) ? cfg.dirs.filter((d) => d?.path && fs.existsSync(d.path)) : []
+    if (list.length === 0 && cfg.dir && fs.existsSync(cfg.dir)) {
+      list = [{ path: cfg.dir, name: path.basename(cfg.dir) }]
+    }
+    const used = new Map<string, number>()
+    return list.map((d) => {
+      const base = (d.name || path.basename(d.path)).trim() || '音乐'
+      const n = used.get(base) ?? 0
+      used.set(base, n + 1)
+      return { path: d.path, name: n === 0 ? base : `${base} (${n + 1})` }
+    })
+  } catch {
+    return []
+  }
+}
+
+function writeMusicDirs(dirs: MusicDirEntry[]): void {
+  try {
+    fs.writeFileSync(musicConfigPath(), JSON.stringify({ dirs }, null, 2), 'utf8')
+  } catch (err) {
+    console.error('[music] 保存目录失败', err)
+  }
+}
+
+/** 兼容旧调用：返回第一个目录 */
+function readMusicDir(): string {
+  return readMusicDirs()[0]?.path ?? ''
+}
+
+/** 把 `目录名/相对路径` 解析成绝对路径（多音乐文件夹） */
+function resolveMusicFile(rel: string): string | null {
+  const [rawName, ...rest] = rel.split('/')
+  const name = decodeURIComponent(rawName || '')
+  const dirs = readMusicDirs()
+  const entry = dirs.find((d) => d.name === name) ?? dirs[0]
+  if (!entry) return null
+  const sub = rest.join('/')
+  const abs = path.join(entry.path, sub)
+  return isInside(entry.path, abs) ? abs : null
+}
+
+function scanMusic(): {
+  dir: string
+  dirs: MusicDirEntry[]
+  tracks: Array<{ name: string; file: string; dirName: string }>
+} {
+  const dirs = readMusicDirs()
+  if (dirs.length === 0) return { dir: '', dirs: [], tracks: [] }
+  const tracks: Array<{ name: string; file: string; dirName: string }> = []
+  const walk = (folder: string, rel: string, dirName: string): void => {
     let entries: fs.Dirent[] = []
     try {
       entries = fs.readdirSync(folder, { withFileTypes: true })
@@ -1532,14 +1579,18 @@ function scanMusic(): { dir: string; tracks: Array<{ name: string; file: string 
       return
     }
     for (const e of entries) {
-      if (e.isDirectory()) walk(path.join(folder, e.name), rel + e.name + '/')
+      if (e.isDirectory()) walk(path.join(folder, e.name), rel + e.name + '/', dirName)
       else if (MUSIC_EXT.test(e.name)) {
-        tracks.push({ name: e.name.replace(MUSIC_EXT, ''), file: rel + e.name })
+        tracks.push({
+          name: e.name.replace(MUSIC_EXT, ''),
+          file: encodeURIComponent(dirName) + '/' + rel + e.name,
+          dirName
+        })
       }
     }
   }
-  walk(dir, '')
-  return { dir, tracks }
+  for (const d of dirs) walk(d.path, '', d.name)
+  return { dir: dirs.map((d) => d.path).join('  |  '), dirs, tracks }
 }
 
 let musicServerPort = 0
@@ -1547,15 +1598,9 @@ let musicServerPort = 0
 function startMusicServer(): void {
   const server = http.createServer((req, res) => {
     try {
-      const dir = readMusicDir()
-      if (!dir) {
-        res.writeHead(404)
-        res.end()
-        return
-      }
       const rel = decodeURIComponent((req.url ?? '/').split('?')[0]).replace(/^\/+/, '')
-      const abs = path.join(dir, rel)
-      if (!isInside(dir, abs) || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
+      const abs = resolveMusicFile(rel)
+      if (!abs || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
         res.writeHead(404)
         res.end()
         return
@@ -2934,15 +2979,20 @@ function registerIpc(): void {
       properties: ['openDirectory']
     })
     if (res.canceled || !res.filePaths.length) return scanMusic()
-    try {
-      fs.writeFileSync(
-        musicConfigPath(),
-        JSON.stringify({ dir: res.filePaths[0] }, null, 2),
-        'utf8'
-      )
-    } catch (err) {
-      console.error('[music] 保存目录失败', err)
+    const picked = res.filePaths[0]
+    const dirs = readMusicDirs()
+    if (!dirs.some((d) => path.resolve(d.path).toLowerCase() === path.resolve(picked).toLowerCase())) {
+      dirs.push({ path: picked, name: path.basename(picked) })
+      writeMusicDirs(dirs)
     }
+    const data = scanMusic()
+    for (const w of BrowserWindow.getAllWindows()) {
+      if (!w.isDestroyed()) w.webContents.send('pet:music:list', data)
+    }
+    return data
+  })
+  guardedHandle(ipcMain, 'pet:music:remove', (_e, target: string) => {
+    writeMusicDirs(readMusicDirs().filter((d) => d.path !== String(target)))
     const data = scanMusic()
     for (const w of BrowserWindow.getAllWindows()) {
       if (!w.isDestroyed()) w.webContents.send('pet:music:list', data)
