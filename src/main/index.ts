@@ -2484,7 +2484,13 @@ function registerIpc(): void {
         // 关键词没命中时也把资料清单带上，避免「明明加了资料却不被引用」
         const kbHits = kb.search(t)
         const kbFiles = kb.list()
+        const asksIndex = /(知识库|资料库|资料|文档|文件|目录)/.test(t) && kbFiles.length > 0
         let kbCtx = kbHits || (kbFiles.length ? `已收录资料：${kbFiles.slice(0, 8).map((f) => f.name).join('、')}` : '')
+        // 问「有哪些资料」时，把全部文件名给模型，避免只看到检索命中的几篇
+        if (asksIndex) {
+          const idx = kb.docIndex()
+          kbCtx = (kbCtx ? kbCtx + '\n\n' : '') + `知识库共 ${kbFiles.length} 份资料：${idx}`
+        }
         // 问句自动联网搜索（可在设置里关）
         const looksLikeQuestion = /[？?]|吗|呢|为什么|怎么|如何|多少|是什么|谁是|哪里/.test(t)
         if (store.getConfig().webSearch && looksLikeQuestion && t.length >= 6) {

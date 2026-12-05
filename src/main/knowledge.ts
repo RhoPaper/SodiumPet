@@ -3,6 +3,14 @@ import * as path from 'node:path'
 import { canDeleteUnder, resolveUnder, safeFileName } from './pathGuard'
 
 /** 本地知识库：data/knowledge 下的 .md/.txt，聊天时按关键词检索注入 */
+/** 文件名去掉 1796381145715-01_ 这类时间戳/序号前缀，念起来自然些 */
+export function cleanDocName(name: string): string {
+  return name
+    .replace(/^\d{8,}[-_]?/, '')
+    .replace(/^\d{1,3}[-_]/, '')
+    .replace(/\.(md|txt|json|csv|log|html?|ya?ml|js|ts|py|java|cpp|c|h)$/i, '')
+}
+
 export class KnowledgeBase {
   private docs: Array<{ name: string; content: string }> = []
   readonly dir: string
@@ -27,6 +35,11 @@ export class KnowledgeBase {
         /* 跳过读不了的文件 */
       }
     }
+  }
+
+  /** 全部资料的名字（清洗后），用于「知识库里有哪些资料」这类问题 */
+  docIndex(): string {
+    return this.docs.map((d) => cleanDocName(d.name)).join('、')
   }
 
   list(): Array<{ name: string; chars: number }> {
@@ -89,16 +102,16 @@ export class KnowledgeBase {
 
     if (scored.length === 0) return ''
 
-    const parts = scored.slice(0, 3).map((x) => {
+    const parts = scored.slice(0, 5).map((x) => {
       let snippet = x.d.content
       for (const t of terms) {
         const idx = x.d.content.toLowerCase().indexOf(t.toLowerCase())
         if (idx >= 0) {
-          snippet = x.d.content.slice(Math.max(0, idx - 200), idx + 800)
+          snippet = x.d.content.slice(Math.max(0, idx - 200), idx + 900)
           break
         }
       }
-      return `【${x.d.name}】\n${snippet}`
+      return `【${cleanDocName(x.d.name)}】\n${snippet}`
     })
     return parts.join('\n\n')
   }
