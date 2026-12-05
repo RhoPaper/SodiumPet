@@ -59,7 +59,12 @@ export class ChatService {
       }
     ]
 
-    const url = `${cfg.baseUrl.replace(/\/+$/, '')}/chat/completions`
+    // 兼容用户直接填完整 endpoint（如智谱 .../v4/chat/completions）
+    const base = String(cfg.baseUrl || '')
+      .trim()
+      .replace(/\/+$/, '')
+      .replace(/\/chat\/completions$/i, '')
+    const url = `${base}/chat/completions`
     const res = await fetch(url, {
       method: 'POST',
       headers: {

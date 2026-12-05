@@ -100,3 +100,14 @@ export class KnowledgeBase {
     return parts.join('\n\n')
   }
 }
+
+
+/** 给没命中关键词时的兜底上下文：资料清单 + 每篇开头摘要 */
+export function knowledgeSummary(kb: { list: () => Array<{ name: string }>, read?: (n: string) => string }): string {
+  const files = kb.list()
+  if (!files.length) return ''
+  return files
+    .slice(0, 5)
+    .map((f) => f.name)
+    .join('、')
+}

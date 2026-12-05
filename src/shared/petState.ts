@@ -326,6 +326,8 @@ export interface PetConfig {
   edgeSnap: boolean
   /** 显示模式变化（多为游戏切全屏）时自动收起桌宠 */
   autoHideFullscreen: boolean
+  /** 对话时允许联网搜索 */
+  webSearch: boolean
   panelPos?: { x: number; y: number }
 }
 
@@ -355,6 +357,7 @@ export const DEFAULT_CONFIG: PetConfig = {
   cropRight: 0,
   topmost: true,
   clickThrough: false,
+  webSearch: true,
   autoStart: false,
   edgeSnap: true,
   autoHideFullscreen: true

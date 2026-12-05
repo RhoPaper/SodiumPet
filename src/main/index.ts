@@ -2436,7 +2436,20 @@ function registerIpc(): void {
           )
         }
       } else {
-        const kbCtx = kb.search(t)
+        // 关键词没命中时也把资料清单带上，避免「明明加了资料却不被引用」
+        const kbHits = kb.search(t)
+        const kbFiles = kb.list()
+        let kbCtx = kbHits || (kbFiles.length ? `已收录资料：${kbFiles.slice(0, 8).map((f) => f.name).join('、')}` : '')
+        // 问句自动联网搜索（可在设置里关）
+        const looksLikeQuestion = /[？?]|吗|呢|为什么|怎么|如何|多少|是什么|谁是|哪里/.test(t)
+        if (store.getConfig().webSearch && looksLikeQuestion && t.length >= 6) {
+          try {
+            const web = await webSearchAll(t)
+            if (web) kbCtx = (kbCtx ? kbCtx + '\n\n' : '') + '【联网搜索结果】\n' + web
+          } catch {
+            /* 搜索失败不影响正常对话 */
+          }
+        }
         reply = await chatService.askStream(
           t,
           (chunk) => bubbleStreamChunk(chunk),

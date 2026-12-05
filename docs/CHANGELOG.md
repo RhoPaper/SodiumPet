@@ -1,5 +1,10 @@
 # 变更记录
 
+## v0.2.4（API 地址兼容 / 知识库可感知）
+
+- **修复填完整 endpoint 时聊天失败**：接口地址填 `https://open.bigmodel.cn/api/paas/v4/chat/completions` 这类完整路径会被误拼成 `.../chat/completions/chat/completions`，现在会自动去掉重复后缀
+- **知识库**：关键词没命中时也会把已收录资料清单带进上下文（之前加了文件但对话完全感知不到）
+
 ## v0.2.3（修复 API Key 重启后被清空）
 
 - 根因有两层：① LLM 配置在 app ready 之前读取，此时 safeStorage 不可用，加密的 apiKeyEnc 解不出来；② `maskedLlm()` 没触发懒加载，界面拿到的永远是默认空配置

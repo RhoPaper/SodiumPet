@@ -1883,6 +1883,14 @@ export default function Panel(): React.ReactElement {
                         >
                           保存 AI 设置
                         </button>
+                        <div className="toggle-row">
+                          <span>对话时允许联网搜索（问句自动查）</span>
+                          <input
+                            type="checkbox"
+                            checked={cfg.webSearch !== false}
+                            onChange={(e) => void patchConfig({ webSearch: e.target.checked })}
+                          />
+                        </div>
                         <p className="tips">
                           密钥只存在本机的存档目录（data/profiles/&lt;档案&gt;/llm.json），可用系统凭据加密。没配置时她会用本地台词回你。
                         </p>
