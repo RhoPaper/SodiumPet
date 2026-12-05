@@ -52,7 +52,8 @@
 - **GitHub（推荐）**：<https://github.com/Tian-XiaRi/SodiumPet/releases/latest>
   - 下载 `SodiumPet-0.2.2-win64.zip` → 解压 → 双击里面的 `SodiumPet.exe`
 - **Gitee 国内镜像**：<https://gitee.com/TianXiaRi/sodium-pet/releases>
-  - 下载 `SodiumPet-0.2.2-win64.7z.001` 和 `.002` **两个分卷**（单个附件限 100MB）→ 放在同一个文件夹 → 用 [7-Zip](https://www.7-zip.org/) 右键 `.001` → 解压 → 双击 `SodiumPet.exe`
+  - Gitee 只保留**最近 3 个版本**，且只提供**安装版分卷**（绿色版请从 GitHub 下载）：
+  - 下载 `SodiumPet-0.2.4-setup.7z.001` 和 `.002` → 放在同一个文件夹 → 用 [7-Zip](https://www.7-zip.org/) 右键 `.001` → 解压得到 `setup.exe` → 双击安装
 
 运行环境：Windows 10/11 x64。首次启动若弹出 SmartScreen「Windows 已保护你的电脑」，点「更多信息 → 仍要运行」（未做代码签名，正常现象）。
 
