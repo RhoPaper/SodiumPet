@@ -2426,7 +2426,11 @@ function registerIpc(): void {
     return next
   })
   guardedHandle(ipcMain, 'pet:chat', async (_e, text: string) => {
-    const t = String(text ?? '').trim().slice(0, 300)
+    const t = String(text ?? '')
+      .replace(/<\/?(?:think|thinking)>/gi, '')
+      .replace(/<\|[^|]*\|>/g, '')
+      .trim()
+      .slice(0, 300)
     if (!t) return { ok: false, reply: '' }
     say('（思考中…）', 1200)
     const eff = chatEffect(t)

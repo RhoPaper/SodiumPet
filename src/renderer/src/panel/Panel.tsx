@@ -1859,6 +1859,21 @@ export default function Panel(): React.ReactElement {
                           />
                           <b className="set-value">{llm.temperature.toFixed(2)}</b>
                         </label>
+                        <label className="field">
+                          <span>推理强度</span>
+                          <select
+                            className="text-input"
+                            value={llm.reasoningEffort ?? ''}
+                            onChange={(e) =>
+                              setLlm({ ...llm, reasoningEffort: e.target.value as '' | 'low' | 'medium' | 'high' })
+                            }
+                          >
+                            <option value="">不发送（默认）</option>
+                            <option value="low">低（少想一点，省 token）</option>
+                            <option value="medium">中</option>
+                            <option value="high">高（想得多，但更慢）</option>
+                          </select>
+                        </label>
                         <button
                           className="mini wide"
                           onClick={() => {
@@ -1868,6 +1883,7 @@ export default function Panel(): React.ReactElement {
                               baseUrl: llm.baseUrl,
                               model: llm.model,
                               temperature: llm.temperature,
+                              reasoningEffort: llm.reasoningEffort ?? '',
                               enabled: llm.enabled,
                               userName: llm.userName.trim()
                             }

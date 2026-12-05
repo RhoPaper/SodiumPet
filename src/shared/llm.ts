@@ -17,6 +17,8 @@ export interface LlmConfig {
   model: string
   temperature: number
   maxHistory: number
+  /** 推理强度：空 = 不发送；low/medium/high 会作为 reasoning_effort 发给支持的模型 */
+  reasoningEffort?: '' | 'low' | 'medium' | 'high'
   /** 使用者希望被怎么称呼；留空则统一叫「你」 */
   userName: string
   /** 人设卡列表 */
