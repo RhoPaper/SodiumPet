@@ -1,5 +1,10 @@
 # 变更记录
 
+## v0.2.5（修复多音乐文件夹下歌词不显示）
+
+- `pet:music:lyric` 仍在用旧的单目录拼接（`path.join(dir, rel)`），而多文件夹后文件路径带「目录名/」前缀，导致永远找不到 `.lrc`
+- 改为和播放一致，走 `resolveMusicFile()` 解析，单文件夹与多文件夹都能正确读歌词
+
 ## v0.2.4（API 地址兼容 / 知识库可感知 / 多音乐文件夹）
 
 - **修复填完整 endpoint 时聊天失败**：接口地址填 `https://open.bigmodel.cn/api/paas/v4/chat/completions` 这类完整路径会被误拼成 `.../chat/completions/chat/completions`，现在会自动去掉重复后缀

@@ -3050,12 +3050,10 @@ function registerIpc(): void {
   })
   guardedHandle(ipcMain, 'pet:music:lyric', (_e, file: string) => {
     try {
-      const dir = readMusicDir()
-      if (!dir) return ''
+      // 多音乐文件夹下 file 带「目录名/相对路径」前缀，必须用 resolveMusicFile 解析
       const rel = String(file).replace(MUSIC_EXT, '.lrc')
-      const p = path.join(dir, rel)
-      if (!isInside(dir, p)) return ''
-      if (!fs.existsSync(p)) return ''
+      const p = resolveMusicFile(rel)
+      if (!p || !fs.existsSync(p)) return ''
       return fs.readFileSync(p, 'utf8')
     } catch {
       return ''
