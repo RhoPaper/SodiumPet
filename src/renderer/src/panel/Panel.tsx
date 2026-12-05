@@ -1909,6 +1909,8 @@ export default function Panel(): React.ReactElement {
                         </div>
                         <p className="tips">
                           密钥只存在本机的存档目录（data/profiles/&lt;档案&gt;/llm.json），可用系统凭据加密。没配置时她会用本地台词回你。
+                          <br />
+                          「识图 / 看屏幕」需要多模态模型（如 glm-4v-flash、qwen-vl 系列）；DeepSeek 的 chat 模型是纯文本的，不支持图片。
                         </p>
                       </>
                     )}
