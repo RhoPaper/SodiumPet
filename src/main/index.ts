@@ -19,7 +19,7 @@ import { StateStore } from './stateStore'
 import { MediaStore } from './mediaStore'
 import { KnowledgeBase } from './knowledge'
 import { rollAccident } from '../shared/accidents'
-import { ITEMS, itemById, levelOf } from '../shared/petState'
+import { ITEMS, itemById, levelOf, moodOf } from '../shared/petState'
 import { barkText } from '../shared/barks'
 import { findPreset } from '../shared/dialogue'
 import {
@@ -34,12 +34,15 @@ import { elementOf } from '../shared/elements'
 import { desktopCapturer } from 'electron'
 import { shell, dialog } from 'electron'
 import * as http from 'node:http'
+import { execFile } from 'node:child_process'
 import { DESIGN_H, DESIGN_W, type PetConfig } from '../shared/petState'
 import { pickBark, pickClickBark, type BarkState } from '../shared/barks'
 import { ChatService } from './llm'
 import { chatEffect, suggestions } from '../shared/dialogue'
 import { resolveUnder } from './pathGuard'
 import { guardedHandle, guardedOn, hardenWindow, trustContents } from './ipcGuard'
+import { framesRequested, runFramesAndQuit } from './petFrames'
+import { QsBridge, type QsMessage } from './quickshell'
 
 // ---------------------------------------------------------------- 数据目录
 // 优先级（都能写才用，逐级回退）：
@@ -183,6 +186,12 @@ function resolveHome(): string {
 }
 
 const HOME = resolveHome()
+
+// Linux/Quickshell 模式：桌宠表面由 qs 渲染，Electron 只保留普通窗口。
+const QS_MODE = process.env.SODIUM_PET_QS === '1'
+let qsBridge: QsBridge | null = null
+let qsPetVisible = true
+let petBounds = { x: 0, y: 0, w: Math.round(DESIGN_W), h: Math.round(DESIGN_H) }
 try {
   app.setPath('userData', path.join(HOME, 'data'))
   app.setPath('sessionData', path.join(HOME, 'cache'))
@@ -975,27 +984,40 @@ function openSkinPreview(skinId: string): void {
 const CSS_PER_DIP = 1
 
 function applyConfig(cfg: PetConfig): void {
-  if (!mainWindow || mainWindow.isDestroyed()) return
   const width = Math.max(80, Math.round(DESIGN_W * cfg.scale - cfg.cropLeft - cfg.cropRight))
   const height = Math.max(80, Math.round(DESIGN_H * cfg.scale - cfg.cropTop - cfg.cropBottom))
-  const b = mainWindow.getBounds()
-  // 右下角锚定，缩放/裁剪时不会跑位
-  mainWindow.setBounds({
-    x: Math.round(b.x + (b.width - width)),
-    y: Math.round(b.y + (b.height - height)),
-    width,
-    height
-  })
+
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    const b = mainWindow.getBounds()
+    // 右下角锚定，缩放/裁剪时不会跑位
+    mainWindow.setBounds({
+      x: Math.round(b.x + (b.width - width)),
+      y: Math.round(b.y + (b.height - height)),
+      width,
+      height
+    })
+    mainWindow.setAlwaysOnTop(cfg.topmost, 'screen-saver')
+    mainWindow.setIgnoreMouseEvents(
+      cfg.clickThrough,
+      process.platform === 'linux' ? undefined : { forward: true }
+    )
+  } else if (QS_MODE) {
+    // Quickshell 表面自己处理缩放/位置；这里只同步锚点，保证菜单/输入条贴住
+    petBounds = {
+      x: Math.round(petBounds.x + petBounds.w - width),
+      y: Math.round(petBounds.y + petBounds.h - height),
+      w: width,
+      h: height
+    }
+    qsBridge?.send({ t: 'config', cfg })
+    qsBridge?.send({ t: 'petRect', x: petBounds.x, y: petBounds.y, w: width, h: height, ...screenInsets() })
+  }
+
   try {
     if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!cfg.autoStart })
   } catch (err) {
     console.warn('[autostart] 设置失败', err)
   }
-  mainWindow.setAlwaysOnTop(cfg.topmost, 'screen-saver')
-  mainWindow.setIgnoreMouseEvents(
-    cfg.clickThrough,
-    process.platform === 'linux' ? undefined : { forward: true }
-  )
   for (const w of BrowserWindow.getAllWindows()) {
     if (!w.isDestroyed()) w.webContents.send('pet:config:update', cfg)
   }
@@ -1010,8 +1032,27 @@ function applyConfig(cfg: PetConfig): void {
   positionChatBar()
   if (bubbleWindow?.isVisible()) positionBubble()
   if (menuWindow?.isVisible()) positionMenu()
+  syncPetSurface(cfg)
 }
 
+/**
+ * Quickshell 桌宠目前内置了小钠的烘焙帧；换成导入皮肤时回退到 Electron
+ * 透明置顶窗口，保证“换皮肤还能用”，其余窗口仍然保持普通窗口。
+ */
+function syncPetSurface(cfg: PetConfig): void {
+  if (!QS_MODE) return
+  const supported = (cfg.currentSkin || 'xiaona') === 'xiaona'
+  if (supported) {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.destroy()
+      mainWindow = null
+    }
+    qsBridge?.send({ t: 'show', visible: qsPetVisible })
+  } else {
+    if (!mainWindow || mainWindow.isDestroyed()) createWindow()
+    qsBridge?.send({ t: 'show', visible: false })
+  }
+}
 // ---------------------------------------------------------------- 气泡窗口
 const barkState: BarkState = { lastSaid: {} }
 let bubbleReady = false
@@ -1066,7 +1107,7 @@ function createBubbleWindow(): void {
 }
 
 function positionBubble(): void {
-  if (!mainWindow || !bubbleWindow) return
+  if (QS_MODE || !mainWindow || !bubbleWindow) return
   const b = mainWindow.getBounds()
   const h = bubbleWindow.getBounds().height
   bubbleWindow.setBounds({
@@ -1078,11 +1119,15 @@ function positionBubble(): void {
 }
 
 function say(text: string, duration = 6500): void {
+  currentBubble = { text, duration, at: Date.now() }
+  if (QS_MODE) {
+    qsBridge?.send({ t: 'bubble', text, duration })
+    return
+  }
   createBubbleWindow()
   bubbleWindow?.setBounds({ width: 440, height: 96 })
   positionBubble()
   const payload = { text, duration }
-  currentBubble = { text, duration, at: Date.now() }
   if (bubbleReady) {
     bubbleWindow?.webContents.send('pet:bubble', payload)
   } else {
@@ -1098,6 +1143,10 @@ function say(text: string, duration = 6500): void {
 let bubbleStreamLen = 0
 
 function sendBubbleStream(channel: string, payload?: unknown): void {
+  if (QS_MODE) {
+    sendToPet(channel, payload)
+    return
+  }
   if (!bubbleWindow) return
   if (bubbleReady) {
     bubbleWindow.webContents.send(channel, payload)
@@ -1108,8 +1157,12 @@ function sendBubbleStream(channel: string, payload?: unknown): void {
 }
 
 function bubbleStreamStart(): void {
-  createBubbleWindow()
   bubbleStreamLen = 0
+  if (QS_MODE) {
+    sendBubbleStream('pet:bubble:stream:start')
+    return
+  }
+  createBubbleWindow()
   if (bubbleTimer) clearTimeout(bubbleTimer)
   bubbleWindow?.setBounds({ width: 440, height: 96 })
   positionBubble()
@@ -1118,8 +1171,12 @@ function bubbleStreamStart(): void {
 }
 
 function bubbleStreamChunk(chunk: string): void {
-  if (!bubbleWindow) return
   bubbleStreamLen += chunk.length
+  if (QS_MODE) {
+    sendBubbleStream('pet:bubble:stream:chunk', { text: chunk })
+    return
+  }
+  if (!bubbleWindow) return
   const lines = Math.ceil(bubbleStreamLen / 22)
   const h = Math.min(300, Math.max(96, 44 + lines * 26))
   const b = mainWindow?.getBounds()
@@ -1142,6 +1199,7 @@ function bubbleStreamEnd(full: string): void {
   }
   const duration = Math.min(20_000, 2500 + full.length * 90)
   sendBubbleStream('pet:bubble:stream:end', { duration })
+  if (QS_MODE) return
   if (bubbleTimer) clearTimeout(bubbleTimer)
   bubbleTimer = setTimeout(() => bubbleWindow?.hide(), duration)
 }
@@ -1306,8 +1364,8 @@ function startWaterEvent(): void {
   if (activeEvent) return
   const id = String(Date.now())
   activeEvent = { id, until: Date.now() + 10_000, kind: 'water' }
-  mainWindow?.webContents.send('pet:event', { id, type: 'water', until: activeEvent.until })
-  mainWindow?.webContents.send('pet:motion', 'shake')
+  sendToPet('pet:event', { id, type: 'water', until: activeEvent.until })
+  sendToPet('pet:motion', 'shake')
   say(
       currentFlavor() === 'normal'
         ? '（惊慌）桌上怎么会有水？！呜哇，快帮我擦干！(＞﹏＜)'
@@ -1318,8 +1376,8 @@ function startWaterEvent(): void {
     if (activeEvent?.id === id) {
       activeEvent = null
       store.applyChatEffect({ mood: -10, oxidation: 15 })
-      mainWindow?.webContents.send('pet:toast', '没来得及擦：心情 -10 · 氧化 +15')
-      mainWindow?.webContents.send('pet:event', null)
+      sendToPet('pet:toast', '没来得及擦：心情 -10 · 氧化 +15')
+      sendToPet('pet:event', null)
       say('（低头看了看手臂）呜……还是沾到了，表面有点发灰 (´･ω･)  ', 7000)
     }
   }, 10_000)
@@ -1341,7 +1399,7 @@ function fireCustomEvent(ev: CustomEventDef, preview = false): void {
     timeoutText: ev.timeoutText,
     preview
   }
-  mainWindow?.webContents.send('pet:event', {
+  sendToPet('pet:event', {
     id,
     type: 'custom',
     label: ev.name,
@@ -1355,11 +1413,9 @@ function fireCustomEvent(ev: CustomEventDef, preview = false): void {
     activeEvent = null
     const eff = current.onTimeout ?? {}
     if (!current.preview) store.applyChatEffect(eff)
-    mainWindow?.webContents.send(
-      'pet:toast',
-      (current.preview ? '（预览）' : '') + (ev.name || '事件') + ' 超时：' + (formatEffect(eff) || '没处理')
+    sendToPet('pet:toast', (current.preview ? '（预览）' : '') + (ev.name || '事件') + ' 超时：' + (formatEffect(eff) || '没处理')
     )
-    mainWindow?.webContents.send('pet:event', null)
+    sendToPet('pet:event', null)
     if (ev.timeoutText) say(ev.timeoutText, 6000)
   }, duration * 1000)
 }
@@ -1407,8 +1463,8 @@ function scheduleEvents(): void {
           mood: acc.mood,
           oxidation: acc.oxidation
         })
-        mainWindow?.webContents.send('pet:motion', 'shake')
-        mainWindow?.webContents.send('pet:toast', `${acc.name}：${acc.money ? ' 经费 ' + acc.money : ''}${acc.mood ? ' 心情 ' + acc.mood : ''}`)
+        sendToPet('pet:motion', 'shake')
+        sendToPet('pet:toast', `${acc.name}：${acc.money ? ' 经费 ' + acc.money : ''}${acc.mood ? ' 心情 ' + acc.mood : ''}`)
         say(acc.bark, 7000)
       }
     }
@@ -1436,7 +1492,7 @@ function scheduleEvents(): void {
     // 正电荷过载：电子过低时提醒（10 分钟冷却）
     if (cfgNow.eventsEnabled && snap.stats.electron < 18 && Date.now() > lastChargeBark) {
       lastChargeBark = Date.now() + 10 * 60_000
-      mainWindow?.webContents.send('pet:motion', 'shake')
+      sendToPet('pet:motion', 'shake')
       say('（晃了晃）不行了……正电荷太多了，我要接地一下 (´-ω-)', 6000)
     }
     nextEventAt = Date.now() + 150_000 + Math.random() * 150_000
@@ -1496,14 +1552,23 @@ function createMenuWindow(): void {
     }
   })
   hardenWindow(menuWindow)
+  menuWindow.setTitle('SodiumPet Menu')
+  menuWindow.on('page-title-updated', (e) => {
+    e.preventDefault()
+    menuWindow?.setTitle('SodiumPet Menu')
+  })
   menuWindow.setAlwaysOnTop(true, 'screen-saver')
   menuWindow.loadFile(path.join(__dirname, '../renderer/index.html'), {
     query: { view: 'menu' }
   })
   menuWindow.webContents.on('did-finish-load', () => {
+    menuWindow?.setTitle('SodiumPet Menu')
     menuWindow?.webContents.send('pet:flavor', currentFlavor())
   })
   menuWindow.on('blur', () => {
+    // Quickshell 模式下窗口焦点由合成器决定，失焦不一定代表用户点了别处；
+    // 交给右键菜单再次切换 / 菜单项自己关闭，避免菜单刚弹出就被收起。
+    if (QS_MODE) return
     setTimeout(() => {
       const mf = menuWindow?.isFocused() ?? false
       const cf = chatBar?.isFocused() ?? false
@@ -1965,6 +2030,7 @@ function bindStoreBroadcast(): void {
     for (const w of BrowserWindow.getAllWindows()) {
       if (!w.isDestroyed()) w.webContents.send('pet:state:update', s)
     }
+    sendToPet('pet:state:update', s)
   })
   // 所有档案都做一份 json 镜像：新建/重命名/切换后 save/ 里都能看到对应文件
   const mirrorAllProfiles = (): void => {
@@ -2136,15 +2202,38 @@ function currentFlavor(): string {
   }
 }
 
-function positionMenu(): void {
-  if (!mainWindow || !menuWindow) return
-  const b = mainWindow.getBounds()
-  menuWindow.setBounds({
-    x: Math.round(b.x + b.width / 2 - 200),
-    y: Math.round(b.y + b.height - 388),
-    width: 400,
-    height: 380
+
+// Wayland 客户端不能自己给顶层窗口定位；Quickshell 模式在 Hyprland 下用 IPC
+// 把菜单/输入条贴到桌宠旁边（面板等普通窗口仍交给合成器）。
+const HYPRLAND_IPC = !!process.env.HYPRLAND_INSTANCE_SIGNATURE
+
+function hyprDispatch(expr: string): void {
+  if (!QS_MODE || !HYPRLAND_IPC) return
+  execFile('hyprctl', ['dispatch', expr], { timeout: 1500 }, (err) => {
+    if (err) console.warn('[hyprland] 窗口定位失败', err.message)
   })
+}
+
+function placeWindowByTitle(title: string, x: number, y: number, w: number, h: number): void {
+  if (!QS_MODE || !HYPRLAND_IPC) return
+  const t = title.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+  const sel = `window = "title:${t}"`
+  hyprDispatch(`hl.dsp.window.float({ ${sel}, action = "enable" })`)
+  hyprDispatch(`hl.dsp.window.resize({ ${sel}, x = ${Math.round(w)}, y = ${Math.round(h)} })`)
+  hyprDispatch(`hl.dsp.window.move({ ${sel}, x = ${Math.round(x)}, y = ${Math.round(y)} })`)
+}
+
+function positionMenu(): void {
+  if (!menuWindow) return
+  const b = petBoundsNow()
+  const area = screen.getDisplayMatching({ x: b.x, y: b.y, width: b.w, height: b.h }).workArea
+  // 放在桌宠左侧，避免和 Quickshell overlay 重叠而点不到；左边放不下就放右侧
+  let x = Math.round(b.x - 408)
+  if (x < area.x + 8) x = Math.round(b.x + b.w + 8)
+  x = Math.max(area.x + 8, Math.min(area.x + area.width - 408, x))
+  const y = Math.max(area.y + 8, Math.min(area.y + area.height - 388, Math.round(b.y + b.h - 388)))
+  menuWindow.setBounds({ x, y, width: 400, height: 380 })
+  placeWindowByTitle('SodiumPet Menu', x, y, 400, 380)
 }
 
 function toggleMenu(): void {
@@ -2159,6 +2248,17 @@ function showMenu(): void {
   menuWindow?.focus()
   positionChatBar()
   chatBar?.showInactive()
+  if (QS_MODE) {
+    for (const delay of [90, 260, 520]) {
+      setTimeout(() => {
+        if (menuWindow?.isVisible()) positionMenu()
+        if (chatBar?.isVisible()) positionChatBar()
+      }, delay)
+    }
+    setTimeout(() => {
+      if (menuWindow?.isVisible()) menuWindow.focus()
+    }, 260)
+  }
 }
 
 function hideMenu(): void {
@@ -2189,6 +2289,11 @@ function createChatBar(): void {
     }
   })
   hardenWindow(chatBar)
+  chatBar.setTitle('SodiumPet Chat')
+  chatBar.on('page-title-updated', (e) => {
+    e.preventDefault()
+    chatBar?.setTitle('SodiumPet Chat')
+  })
   // 输入栏放在低一档：气泡和桌宠都是 screen-saver 层级，必须盖在输入栏上面
   chatBar.setAlwaysOnTop(true, 'floating')
   chatBar.loadFile(path.join(__dirname, '../renderer/index.html'), {
@@ -2201,6 +2306,7 @@ function createChatBar(): void {
     if (bubbleWindow?.isVisible()) bubbleWindow.moveTop()
   })
   chatBar.on('blur', () => {
+    if (QS_MODE) return
     setTimeout(() => {
       const mf = menuWindow?.isFocused() ?? false
       const cf = chatBar?.isFocused() ?? false
@@ -2213,15 +2319,14 @@ function createChatBar(): void {
 }
 
 function positionChatBar(): void {
-  if (!mainWindow || !chatBar) return
-  const b = mainWindow.getBounds()
+  if (!chatBar) return
+  const b = petBoundsNow()
   const h = chatExpanded ? 274 : 54
-  chatBar.setBounds({
-    x: Math.round(b.x + b.width / 2 - 210),
-    y: Math.max(0, b.y - 118) + 54 - h,
-    width: 420,
-    height: h
-  })
+  const area = screen.getDisplayMatching({ x: b.x, y: b.y, width: b.w, height: b.h }).workArea
+  const x = Math.max(area.x + 8, Math.min(area.x + area.width - 428, Math.round(b.x + b.w / 2 - 210)))
+  const y = Math.max(area.y + 8, Math.max(0, b.y - 118) + 54 - h)
+  chatBar.setBounds({ x, y, width: 420, height: h })
+  placeWindowByTitle('SodiumPet Chat', x, y, 420, h)
 }
 
 // ---------------------------------------------------------------- 面板窗口
@@ -2292,14 +2397,17 @@ function currentDisplayKey(): string {
   return `${d.size.width}x${d.size.height}@${d.scaleFactor}`
 }
 
-function setPetVisible(show: boolean): void {
-  if (!mainWindow) return
-  if (show) {
-    mainWindow.show()
-    if (store.getConfig().topmost) mainWindow.setAlwaysOnTop(true, 'screen-saver')
-  } else {
-    mainWindow.hide()
+function setPetVisible(visible: boolean): void {
+  qsPetVisible = visible
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (visible) {
+      mainWindow.show()
+      if (store.getConfig().topmost) mainWindow.setAlwaysOnTop(true, 'screen-saver')
+    } else {
+      mainWindow.hide()
+    }
   }
+  qsBridge?.send({ t: 'show', visible })
 }
 
 let petHotkey = ''
@@ -2310,8 +2418,7 @@ function setupPetHotkey(): void {
   for (const acc of candidates) {
     try {
       const ok = globalShortcut.register(acc, () => {
-        if (!mainWindow) return
-        setPetVisible(!mainWindow.isVisible())
+        togglePetVisible()
       })
       if (ok) {
         petHotkey = acc
@@ -2342,7 +2449,7 @@ function setupFullscreenWatcher(): void {
       return
     }
     // 显示模式变了，多半是切全屏：先收起来
-    if (mainWindow?.isVisible()) {
+    if (mainWindow ? mainWindow.isVisible() : qsPetVisible) {
       petHiddenByGame = true
       setPetVisible(false)
     }
@@ -2350,6 +2457,144 @@ function setupFullscreenWatcher(): void {
 }
 
 // ---------------------------------------------------------------- 托盘
+
+// ---------------------------------------------------------------- Quickshell 桥
+function petBoundsNow(): { x: number; y: number; w: number; h: number } {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    const b = mainWindow.getBounds()
+    return { x: b.x, y: b.y, w: b.width, h: b.height }
+  }
+  return petBounds
+}
+
+function screenInsets(): { insetX: number; insetY: number } {
+  try {
+    const b = petBoundsNow()
+    const d = screen.getDisplayMatching({ x: b.x, y: b.y, width: b.w, height: b.h })
+    return { insetX: d.workArea.x - d.bounds.x, insetY: d.workArea.y - d.bounds.y }
+  } catch {
+    return { insetX: 0, insetY: 0 }
+  }
+}
+
+function computeDefaultPetBounds(): { x: number; y: number; w: number; h: number } {
+  const cfg = store.getConfig()
+  const w = Math.max(80, Math.round(DESIGN_W * cfg.scale - cfg.cropLeft - cfg.cropRight))
+  const h = Math.max(80, Math.round(DESIGN_H * cfg.scale - cfg.cropTop - cfg.cropBottom))
+  const { workArea } = screen.getPrimaryDisplay()
+  return { x: Math.round(workArea.x + workArea.width - w - 24), y: Math.round(workArea.y + workArea.height - h), w, h }
+}
+
+/** 主进程 -> 桌宠表面（Electron 窗口或 Quickshell） */
+function sendToPet(channel: string, payload?: unknown): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send(channel, payload)
+  }
+  if (!qsBridge) return
+  if (channel === 'pet:config:update') {
+    qsBridge.send({ t: 'config', cfg: payload })
+  } else if (channel === 'pet:state:update') {
+    const s = payload as { stats?: Parameters<typeof moodOf>[0] }
+    qsBridge.send({ t: 'state', mood: s?.stats ? moodOf(s.stats) : 'neutral' })
+  } else if (channel === 'pet:bubble') {
+    const b = payload as { text: string; duration: number }
+    qsBridge.send({ t: 'bubble', text: b.text, duration: b.duration })
+  } else if (channel === 'pet:bubble:stream:start') {
+    qsBridge.send({ t: 'bubbleStreamStart' })
+  } else if (channel === 'pet:bubble:stream:chunk') {
+    const p = payload as { text?: string } | string
+    qsBridge.send({ t: 'bubbleChunk', text: typeof p === 'string' ? p : (p?.text ?? '') })
+  } else if (channel === 'pet:bubble:stream:end') {
+    const d = payload as { duration: number }
+    qsBridge.send({ t: 'bubbleStreamEnd', duration: d.duration })
+  } else if (channel === 'pet:toast') {
+    qsBridge.send({ t: 'toast', text: payload })
+  } else if (channel === 'pet:event') {
+    qsBridge.send({ t: 'event', event: payload })
+  } else if (channel === 'pet:motion') {
+    qsBridge.send({ t: 'motion', name: payload })
+  } else if (channel === 'pet:flavor') {
+    qsBridge.send({ t: 'flavor', flavor: payload })
+  }
+}
+
+function togglePetVisible(): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    setPetVisible(!mainWindow.isVisible())
+    return
+  }
+  setPetVisible(!qsPetVisible)
+}
+
+function bridgeHello(): Record<string, unknown> {
+  const cfg = store.getConfig()
+  const snap = store.snapshot()
+  return {
+    t: 'hello',
+    cfg,
+    mood: moodOf(snap.stats),
+    flavor: currentFlavor(),
+    event: activeEvent ? { id: activeEvent.id, type: activeEvent.kind, until: activeEvent.until, label: activeEvent.label } : null,
+    bubble: currentBubble,
+    pet: { ...petBoundsNow(), ...screenInsets() },
+    visible: mainWindow ? mainWindow.isVisible() : qsPetVisible
+  }
+}
+
+/** 单击桌宠：和渲染层 App.tsx 里摸头的流程保持一致 */
+function handlePetTap(): void {
+  const result = store.action('pet')
+  if (!result.ok) {
+    qsBridge?.send({ t: 'toast', text: result.message })
+    if (mainWindow && !mainWindow.isDestroyed()) sendToPet('pet:toast', result.message)
+    return
+  }
+  const b = pickClickBark(barkState, Date.now())
+  say(barkText(b.id, b.text, currentFlavor()), 4200)
+  qsBridge?.send({ t: 'toast', text: '心情 +4 · 好感度 +1' })
+  if (mainWindow && !mainWindow.isDestroyed()) sendToPet('pet:toast', '心情 +4 · 好感度 +1')
+  qsBridge?.send({ t: 'expression', mood: 'happy', duration: 1600 })
+  if (mainWindow && !mainWindow.isDestroyed()) sendToPet('pet:motion', 'nod')
+  else qsBridge?.send({ t: 'motion', name: 'nod' })
+}
+
+function startQsBridge(): void {
+  if (!QS_MODE) return
+  petBounds = computeDefaultPetBounds()
+  qsBridge = new QsBridge()
+  qsBridge.onConnect = () => {
+    qsBridge?.send(bridgeHello())
+  }
+  qsBridge.onMessage = (msg: QsMessage) => {
+    const t = String(msg.t || '')
+    if (t === 'ping') {
+      qsBridge?.send({ t: 'pong' })
+    } else if (t === 'hello') {
+      qsBridge?.send(bridgeHello())
+    } else if (t === 'pet') {
+      handlePetTap()
+    } else if (t === 'menuToggle') {
+      if (msg.x !== undefined) petBounds = { x: Number(msg.x), y: Number(msg.y), w: Number(msg.w) || petBounds.w, h: Number(msg.h) || petBounds.h }
+      toggleMenu()
+    } else if (t === 'move') {
+      petBounds = {
+        x: Math.round(Number(msg.x) || 0),
+        y: Math.round(Number(msg.y) || 0),
+        w: Math.round(Number(msg.w) || petBounds.w),
+        h: Math.round(Number(msg.h) || petBounds.h)
+      }
+      if (menuWindow?.isVisible()) positionMenu()
+      positionChatBar()
+    } else if (t === 'eventResolve') {
+      resolvePetEvent(String(msg.id || ''))
+    } else if (t === 'setConfig' && msg.patch && typeof msg.patch === 'object') {
+      // 本地桥内部使用：便于脚本/调试修改外观配置
+      store.setConfig(msg.patch as Partial<PetConfig>)
+    }
+  }
+  void qsBridge.start().catch((err) => console.error('[quickshell] 启动失败', err))
+}
+
 function createTray(): void {
   tray = new Tray(buildTrayIcon())
   tray.setToolTip('小钠 · 桌宠')
@@ -2361,11 +2606,7 @@ function createTray(): void {
       },
       {
         label: '显示 / 隐藏',
-        click: () => {
-          if (!mainWindow) return
-          if (mainWindow.isVisible()) mainWindow.hide()
-          else mainWindow.show()
-        }
+        click: () => togglePetVisible()
       },
       { type: 'separator' },
       {
@@ -2382,11 +2623,26 @@ function createTray(): void {
       }
     ])
   )
-  tray.on('click', () => {
-    if (!mainWindow) return
-    if (mainWindow.isVisible()) mainWindow.hide()
-    else mainWindow.show()
-  })
+  tray.on('click', () => togglePetVisible())
+}
+
+
+function resolvePetEvent(id: string): void {
+  if (activeEvent?.id !== String(id)) return
+  const ev = activeEvent
+  activeEvent = null
+  if (ev.kind === 'custom') {
+    const eff = ev.onResolve ?? {}
+    if (!ev.preview) store.applyChatEffect(eff)
+    sendToPet('pet:toast', (ev.preview ? '（预览）' : '') + (formatEffect(eff) || '处理好了'))
+    sendToPet('pet:event', null)
+    say(ev.resolveText || '（开心）解决啦，谢谢你~ (￣▽￣)', 5000)
+  } else {
+    store.applyChatEffect({ mood: 8, oxidation: -12 })
+    sendToPet('pet:toast', '擦干啦：心情 +8 · 氧化 -12')
+    sendToPet('pet:event', null)
+    say('（拍拍胸口）呼……擦干净了，谢谢你~ (￣▽￣)', 5000)
+  }
 }
 
 // ---------------------------------------------------------------- IPC
@@ -2508,7 +2764,7 @@ function registerIpc(): void {
     const eff = chatEffect(t)
     if (eff) {
       store.applyChatEffect(eff)
-      mainWindow?.webContents.send('pet:toast', eff.toast)
+      sendToPet('pet:toast', eff.toast)
     }
     bubbleStreamStart()
     lastChatUser = t
@@ -2826,6 +3082,7 @@ function registerIpc(): void {
     for (const w of BrowserWindow.getAllWindows()) {
       if (!w.isDestroyed()) w.webContents.send('pet:state:update', store.snapshot())
     }
+    sendToPet('pet:state:update', store.snapshot())
     broadcastMedia()
     chatService.reset()
     return listProfiles()
@@ -3037,25 +3294,7 @@ function registerIpc(): void {
   })
 
   guardedOn(ipcMain, 'pet:event:resolve', (_e, id: string) => {
-    if (activeEvent?.id === String(id)) {
-      const ev = activeEvent
-      activeEvent = null
-      if (ev.kind === 'custom') {
-        const eff = ev.onResolve ?? {}
-        if (!ev.preview) store.applyChatEffect(eff)
-        mainWindow?.webContents.send(
-          'pet:toast',
-          (ev.preview ? '（预览）' : '') + (formatEffect(eff) || '处理好了')
-        )
-        mainWindow?.webContents.send('pet:event', null)
-        say(ev.resolveText || '（开心）解决啦，谢谢你~ (￣▽￣)', 5000)
-      } else {
-        store.applyChatEffect({ mood: 8, oxidation: -12 })
-        mainWindow?.webContents.send('pet:toast', '擦干啦：心情 +8 · 氧化 -12')
-        mainWindow?.webContents.send('pet:event', null)
-        say('（拍拍胸口）呼……擦干净了，谢谢你~ (￣▽￣)', 5000)
-      }
-    }
+    resolvePetEvent(String(id))
   })
 
   guardedOn(ipcMain, 'pet:bark', (_e, kind: string) => {
@@ -3256,7 +3495,7 @@ function stopDrag(): void {
       positionBubble()
       positionChatBar()
       if (menuWindow?.isVisible()) positionMenu()
-      mainWindow?.webContents.send('pet:config:update', store.getConfig())
+      sendToPet('pet:config:update', store.getConfig())
     }
     // 强制 toggle 一次尺寸，让渲染层一定触发 resize 重排（模型回正）
     try {
@@ -3275,7 +3514,7 @@ function stopDrag(): void {
 }
 
 // ---------------------------------------------------------------- 生命周期
-const gotLock = app.requestSingleInstanceLock()
+const gotLock = framesRequested() ? true : app.requestSingleInstanceLock()
 if (!gotLock) {
   // 别静默退出：同目录已经开着一个了，直接告诉用户
   app.whenReady().then(() => {
@@ -3293,14 +3532,19 @@ if (!gotLock) {
     app.quit()
   })
 } else {
-  app.on('second-instance', () => mainWindow?.show())
+  app.on('second-instance', () => setPetVisible(true))
 
   app.whenReady().then(() => {
     console.log('[pet] home =', HOME)
     ensureSkins()
     registerProtocol()
+    if (framesRequested()) {
+      void runFramesAndQuit()
+      return
+    }
     registerIpc()
-    createWindow()
+    if (QS_MODE) startQsBridge()
+    else createWindow()
     createTray()
     setupPetHotkey()
     setupFullscreenWatcher()
@@ -3319,6 +3563,8 @@ if (!gotLock) {
     // 启动后自动检查一次更新（同一版本只提醒一次）
     setTimeout(() => {
       void (async () => {
+        // Quickshell 分支用独立版本号，不去和上游 Windows 版本比较
+        if (QS_MODE) return
         try {
           const res = await fetch('https://api.github.com/repos/Tian-XiaRi/SodiumPet/releases/latest', {
             headers: { 'User-Agent': 'SodiumPet', Accept: 'application/vnd.github+json' }
@@ -3368,7 +3614,7 @@ if (!gotLock) {
       if (mainWindow.isMinimized()) return
       const p = screen.getCursorScreenPoint()
       const b = mainWindow.getBounds()
-      mainWindow.webContents.send('pet:look', {
+      sendToPet('pet:look', {
         x: p.x - b.x + cfgNow.cropLeft,
         y: p.y - b.y + cfgNow.cropTop,
         // 光标是否在窗口内（渲染层可用于复位/弱化）
@@ -3377,7 +3623,8 @@ if (!gotLock) {
     }, 33)
 
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow()
+      if (QS_MODE) setPetVisible(true)
+      else if (BrowserWindow.getAllWindows().length === 0) createWindow()
     })
   })
 
@@ -3388,6 +3635,8 @@ if (!gotLock) {
   app.on('before-quit', () => {
     quitting = true
     globalShortcut.unregisterAll()
+    qsBridge?.stop()
+    qsBridge = null
     store.dispose()
   })
 }

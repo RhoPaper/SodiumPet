@@ -11,6 +11,7 @@ import Editor from './editor/Editor'
 import Music from './music/Music'
 import ChatLog from './chatlog/ChatLog'
 import Lyric from './lyric/Lyric'
+import Frames from './frames/Frames'
 import { applyCatalog } from '../../shared/catalog'
 import { ITEMS, JOBS } from '../../shared/petState'
 import { mergeCatalog, type ModFile } from '../../shared/mod'
@@ -30,6 +31,7 @@ function pick(): React.ReactElement {
   if (view === 'music') return <Music />
   if (view === 'chatlog') return <ChatLog />
   if (view === 'lyric') return <Lyric />
+  if (view === 'frames') return <Frames />
   return <App />
 }
 

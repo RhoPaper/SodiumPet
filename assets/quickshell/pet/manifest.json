@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "skin": "xiaona",
+  "frames": {
+    "idle-neutral": {
+      "name": "idle-neutral",
+      "frameWidth": 200,
+      "frameHeight": 470,
+      "frames": 72,
+      "fps": 6,
+      "cols": 72,
+      "rows": 1
+    },
+    "idle-happy": {
+      "name": "idle-happy",
+      "frameWidth": 200,
+      "frameHeight": 470,
+      "frames": 72,
+      "fps": 6,
+      "cols": 72,
+      "rows": 1
+    },
+    "idle-sad": {
+      "name": "idle-sad",
+      "frameWidth": 200,
+      "frameHeight": 470,
+      "frames": 72,
+      "fps": 6,
+      "cols": 72,
+      "rows": 1
+    },
+    "idle-angry": {
+      "name": "idle-angry",
+      "frameWidth": 200,
+      "frameHeight": 470,
+      "frames": 72,
+      "fps": 6,
+      "cols": 72,
+      "rows": 1
+    },
+    "idle-surprised": {
+      "name": "idle-surprised",
+      "frameWidth": 200,
+      "frameHeight": 470,
+      "frames": 72,
+      "fps": 6,
+      "cols": 72,
+      "rows": 1
+    },
+    "motion-nod": {
+      "name": "motion-nod",
+      "frameWidth": 200,
+      "frameHeight": 470,
+      "frames": 20,
+      "fps": 10,
+      "cols": 20,
+      "rows": 1
+    },
+    "motion-shake": {
+      "name": "motion-shake",
+      "frameWidth": 200,
+      "frameHeight": 470,
+      "frames": 20,
+      "fps": 10,
+      "cols": 20,
+      "rows": 1
+    }
+  }
+}

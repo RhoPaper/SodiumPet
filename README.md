@@ -1,4 +1,9 @@
 ﻿# 小钠 · 化学元素拟人桌宠（SodiumPet）
+
+> **Linux / Quickshell 分支（本 Fork）**
+> 桌宠窗口改为 Quickshell 组件（Wayland layer-shell），气泡也在 Quickshell 内；菜单、面板、资料库、音乐等其余窗口保持普通 Electron 软件窗口。
+> 安装与已知边界见 [docs/QUICKSHELL.md](docs/QUICKSHELL.md)。发布包：`SodiumPet-Linux-Quickshell-0.1.0-x86_64.tar.gz`。
+
 [![GitHub](https://img.shields.io/badge/GitHub-Tian--XiaRi%2FSodiumPet-181717?logo=github)](https://github.com/Tian-XiaRi/SodiumPet)
 [![Gitee](https://img.shields.io/badge/Gitee-TianXiaRi%2Fsodium--pet-C71D23?logo=gitee)](https://gitee.com/TianXiaRi/sodium-pet)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)

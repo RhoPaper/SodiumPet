@@ -1,6 +1,6 @@
 {
   "name": "xiaona-pet",
-  "version": "0.2.7",
+  "version": "0.1.0",
   "private": true,
   "description": "小钠 · 化学元素拟人 Live2D 桌宠（Windows / Linux / macOS）",
   "main": "out/main/index.js",
@@ -18,7 +18,11 @@
     "dist:linux": "electron-builder --linux AppImage deb --x64",
     "dist:mac": "electron-builder --mac dmg zip --x64 --arm64",
     "postinstall": "node scripts/ensure-electron.mjs",
-    "dist:nsis": "npm run pack && node scripts/make-zip.mjs && electron-builder --win nsis --x64 --prepackaged release/win-unpacked"
+    "dist:nsis": "npm run pack && node scripts/make-zip.mjs && electron-builder --win nsis --x64 --prepackaged release/win-unpacked",
+    "frames": "npm run build && PET_FRAMES_DIR=assets/quickshell/pet electron . --no-sandbox",
+    "start:qs": "bash scripts/linux-quickshell/run.sh",
+    "install:qs": "bash scripts/linux-quickshell/install.sh",
+    "uninstall:qs": "bash scripts/linux-quickshell/uninstall.sh"
   },
   "dependencies": {},
   "devDependencies": {
