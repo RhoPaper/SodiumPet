@@ -92,7 +92,16 @@ export default function Music(): React.ReactElement {
     const map = new Map<string, Track[]>()
     const src = myOnly ? playlist : tracks
     for (const t of src) {
-      const dir = t.file.includes('/') ? t.file.slice(0, t.file.lastIndexOf('/')) : '（根目录）'
+      // 目录名是 encodeURIComponent 过的，显示前要解码，否则出现 %E7%BA%AF 这种乱码
+      const rawDir = t.file.includes('/') ? t.file.slice(0, t.file.lastIndexOf('/')) : ''
+      let dir = '（根目录）'
+      if (rawDir) {
+        try {
+          dir = rawDir.split('/').map((seg) => decodeURIComponent(seg)).join(' / ')
+        } catch {
+          dir = rawDir
+        }
+      }
       const arr = map.get(dir) ?? []
       arr.push(t)
       map.set(dir, arr)
