@@ -2522,7 +2522,25 @@ function registerIpc(): void {
       return { ok: true, reply, effect: eff?.toast ?? '' }
     } catch (err) {
       console.error('[llm] 流式失败', err)
-      const fallback = '（缩了缩）网络好像不太通……等我一下下 (・_・;)'
+      const raw = String((err as Error)?.message ?? err)
+      let hint = ''
+      const m = raw.match(/HTTP (\d{3})\s*(.*)/s)
+      if (m) {
+        const code = m[1]
+        const body = m[2].replace(/\s+/g, ' ').slice(0, 160)
+        if (code === '401' || code === '403') hint = '密钥不对或没有权限'
+        else if (code === '404') hint = '接口地址不对（检查是否少了 /v1 或多写了路径）'
+        else if (code === '400') hint = '模型名或参数不对（DeepSeek 官方只有 deepseek-chat / deepseek-reasoner）'
+        else if (code === '429') hint = '请求太频繁或额度用完了'
+        else if (Number(code) >= 500) hint = '服务端错误，稍后再试'
+        hint += `（HTTP ${code}）`
+        if (body) hint += '：' + body
+      } else if (/timeout|abort/i.test(raw)) {
+        hint = '请求超时'
+      } else {
+        hint = raw.slice(0, 120)
+      }
+      const fallback = `（小声）这次没连上……${hint}`
       bubbleStreamChunk(fallback)
       bubbleStreamEnd(fallback)
       return { ok: false, reply: fallback }

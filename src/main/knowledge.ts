@@ -16,7 +16,10 @@ export class KnowledgeBase {
   reload(): void {
     this.docs = []
     for (const f of fs.readdirSync(this.dir)) {
-      if (!/\.(md|txt)$/i.test(f)) continue
+      if (!/\.(md|txt|json|csv|log|html?|ya?ml|js|ts|py|java|cpp|c|h)$/i.test(f)) {
+        console.warn('[kb] 跳过非文本文件（如需支持请转成 .md/.txt）:', f)
+        continue
+      }
       try {
         const content = fs.readFileSync(path.join(this.dir, f), 'utf8').slice(0, 20000)
         this.docs.push({ name: f, content })
@@ -86,16 +89,16 @@ export class KnowledgeBase {
 
     if (scored.length === 0) return ''
 
-    const parts = scored.slice(0, 2).map((x) => {
+    const parts = scored.slice(0, 3).map((x) => {
       let snippet = x.d.content
       for (const t of terms) {
         const idx = x.d.content.toLowerCase().indexOf(t.toLowerCase())
         if (idx >= 0) {
-          snippet = x.d.content.slice(Math.max(0, idx - 150), idx + 350)
+          snippet = x.d.content.slice(Math.max(0, idx - 200), idx + 800)
           break
         }
       }
-      return `【${x.d.name}】${snippet}`
+      return `【${x.d.name}】\n${snippet}`
     })
     return parts.join('\n\n')
   }
