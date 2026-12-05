@@ -53,6 +53,9 @@ export interface PetApi {
     nextAt: number
   }>
   openMusic: () => void
+  openChatLog: () => void
+  getChatHistory: () => Promise<Array<{ role: 'user' | 'assistant'; text: string; at: number }>>
+  clearChatHistory: () => Promise<Array<{ role: 'user' | 'assistant'; text: string; at: number }>>
   chooseMusicDir: () => Promise<{ dir: string; dirs?: Array<{ path: string; name: string }>; tracks: Array<{ name: string; file: string; dirName?: string }> }>
   removeMusicDir: (path: string) => Promise<{ dir: string; dirs?: Array<{ path: string; name: string }>; tracks: Array<{ name: string; file: string; dirName?: string }> }>
   listMusic: () => Promise<{ dir: string; dirs?: Array<{ path: string; name: string }>; tracks: Array<{ name: string; file: string; dirName?: string }> }>

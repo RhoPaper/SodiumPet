@@ -9,6 +9,7 @@ import Storage from './storage/Storage'
 import Detail from './detail/Detail'
 import Editor from './editor/Editor'
 import Music from './music/Music'
+import ChatLog from './chatlog/ChatLog'
 import Lyric from './lyric/Lyric'
 import { applyCatalog } from '../../shared/catalog'
 import { ITEMS, JOBS } from '../../shared/petState'
@@ -27,6 +28,7 @@ function pick(): React.ReactElement {
   if (view === 'detail') return <Detail />
   if (view === 'editor') return <Editor />
   if (view === 'music') return <Music />
+  if (view === 'chatlog') return <ChatLog />
   if (view === 'lyric') return <Lyric />
   return <App />
 }

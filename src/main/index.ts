@@ -1135,6 +1135,11 @@ function bubbleStreamChunk(chunk: string): void {
 }
 
 function bubbleStreamEnd(full: string): void {
+  if (lastChatUser) {
+    appendChatHistory('user', lastChatUser)
+    appendChatHistory('assistant', full)
+    lastChatUser = ''
+  }
   const duration = Math.min(20_000, 2500 + full.length * 90)
   sendBubbleStream('pet:bubble:stream:end', { duration })
   if (bubbleTimer) clearTimeout(bubbleTimer)
@@ -1655,6 +1660,65 @@ function startMusicServer(): void {
       musicServerPort = addr.port
       console.log('[music server] http://127.0.0.1:' + musicServerPort)
     }
+  })
+}
+
+// ---------------------------------------------------------------- 对话窗口
+let chatLogWindow: BrowserWindow | null = null
+let lastChatUser = ''
+
+function chatHistoryPath(): string {
+  return path.join(profileRoot(), 'chat-history.json')
+}
+
+function readChatHistory(): Array<{ role: 'user' | 'assistant'; text: string; at: number }> {
+  try {
+    const raw = JSON.parse(fs.readFileSync(chatHistoryPath(), 'utf8'))
+    return Array.isArray(raw) ? raw : []
+  } catch {
+    return []
+  }
+}
+
+function appendChatHistory(role: 'user' | 'assistant', text: string): void {
+  if (!text) return
+  try {
+    const list = readChatHistory()
+    list.push({ role, text, at: Date.now() })
+    fs.writeFileSync(chatHistoryPath(), JSON.stringify(list.slice(-400), null, 2), 'utf8')
+  } catch (err) {
+    console.error('[chatlog] 写入失败', err)
+  }
+}
+
+function createChatLogWindow(): void {
+  if (chatLogWindow && !chatLogWindow.isDestroyed()) {
+    chatLogWindow.show()
+    chatLogWindow.focus()
+    return
+  }
+  chatLogWindow = new BrowserWindow({
+    icon: stickerIcon('20.0.png'),
+    width: 520,
+    height: 720,
+    minWidth: 380,
+    minHeight: 480,
+    show: false,
+    frame: false,
+    resizable: true,
+    backgroundColor: '#0d1017',
+    webPreferences: {
+      preload: path.join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false
+    }
+  })
+  hardenWindow(chatLogWindow)
+  chatLogWindow.loadFile(path.join(__dirname, '../renderer/index.html'), { query: { view: 'chatlog' } })
+  chatLogWindow.once('ready-to-show', () => chatLogWindow?.show())
+  chatLogWindow.on('closed', () => {
+    chatLogWindow = null
   })
 }
 
@@ -2439,6 +2503,7 @@ function registerIpc(): void {
       mainWindow?.webContents.send('pet:toast', eff.toast)
     }
     bubbleStreamStart()
+    lastChatUser = t
     try {
       let reply: string
       // 识图 / 看屏幕
@@ -2997,6 +3062,16 @@ function registerIpc(): void {
 
   guardedOn(ipcMain, 'pet:storage:open', () => createStorageWindow())
   guardedOn(ipcMain, 'pet:music:open', () => createMusicWindow())
+  guardedOn(ipcMain, 'pet:chatlog:open', () => createChatLogWindow())
+  guardedHandle(ipcMain, 'pet:chatlog:list', () => readChatHistory())
+  guardedHandle(ipcMain, 'pet:chatlog:clear', () => {
+    try {
+      fs.writeFileSync(chatHistoryPath(), '[]', 'utf8')
+    } catch {
+      /* ignore */
+    }
+    return []
+  })
   guardedOn(ipcMain, 'pet:lyric:open', () => createLyricWindow())
   guardedOn(ipcMain, 'pet:lyric:close', () => {
     lyricWindow?.close()
